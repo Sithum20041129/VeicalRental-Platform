@@ -1,0 +1,309 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  CUSTOMER
+  DRIVER
+  ADMIN
+}
+
+enum VehicleType {
+  COMPACT
+  SEDAN
+  SUV
+  VAN
+  LUXURY
+  MINI_BUS
+}
+
+enum OfferedService {
+  WITH_DRIVER
+  WITHOUT_DRIVER
+  BOTH
+}
+
+enum ServiceType {
+  WITH_DRIVER
+  WITHOUT_DRIVER
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  PAID
+  REFUNDED
+}
+
+model User {
+  id                 String                   @id @default(cuid())
+  email              String                   @unique
+  emailVerifiedAt    DateTime?
+  name               String
+  phone              String?
+  passwordHash       String
+  role               Role                     @default(CUSTOMER)
+  isActive           Boolean                  @default(true)
+  mustChangePassword Boolean                  @default(false)
+  licenseNumber      String?
+  licensePhotoUrl    String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  driverProfile      DriverProfile?
+  bookings           Booking[]                @relation("CustomerBookings")
+  verificationTokens EmailVerificationToken[]
+  resetTokens        PasswordResetToken[]
+
+  @@index([role])
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model City {
+  id                  String              @id @default(cuid())
+  name                String
+  slug                String              @unique
+  region              String?
+  isActive            Boolean             @default(true)
+  lat                 Float?
+  lng                 Float?
+  driverHomeCities    DriverProfile[]     @relation("HomeCity")
+  driverServiceCities DriverServiceCity[]
+  startBookings       Booking[]           @relation("StartCity")
+  endBookings         Booking[]           @relation("EndCity")
+}
+
+model DriverProfile {
+  id                String              @id @default(cuid())
+  userId            String              @unique
+  user              User                @relation(fields: [userId], references: [id])
+  displayName       String?
+  age               Int?
+  yearsExperience   Int?
+  bio               String?
+  photoUrl          String?
+  homeCityId        String?
+  homeCity          City?               @relation("HomeCity", fields: [homeCityId], references: [id])
+  serviceCities     DriverServiceCity[]
+  onboardingStep    Int                 @default(1)
+  isProfileComplete Boolean             @default(false)
+  isRemoved         Boolean             @default(false)
+  removedAt         DateTime?
+  vehicles          Vehicle[]
+  bookings          Booking[]           @relation("DriverTrips")
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  @@index([isRemoved, isProfileComplete])
+}
+
+model DriverServiceCity {
+  driverProfileId String
+  cityId          String
+  driverProfile   DriverProfile @relation(fields: [driverProfileId], references: [id], onDelete: Cascade)
+  city            City          @relation(fields: [cityId], references: [id])
+
+  @@id([driverProfileId, cityId])
+  @@index([cityId])
+}
+
+model Vehicle {
+  id              String           @id @default(cuid())
+  driverProfileId String
+  driverProfile   DriverProfile    @relation(fields: [driverProfileId], references: [id])
+  slug            String           @unique
+  make            String
+  model           String
+  year            Int
+  vehicleType     VehicleType
+  licensePlate    String           @unique
+  seats           Int
+  transmission    String
+  hasAC           Boolean          @default(true)
+  kmPerLiter      Float
+  description     String
+  conditions      String
+  photos          String[]
+  offeredService  OfferedService
+  isListed        Boolean          @default(true)
+  pricing         DriverPricing[]
+  pricingRequests PricingRequest[]
+  blocks          VehicleBlock[]
+  bookings        Booking[]
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([vehicleType, isListed])
+}
+
+model GlobalPricing {
+  id          String      @id @default(cuid())
+  vehicleType VehicleType
+  serviceType ServiceType
+  hourlyRate  Decimal     @db.Decimal(10, 2)
+  dailyRate   Decimal     @db.Decimal(10, 2)
+  updatedAt   DateTime    @updatedAt
+  updatedById String?
+
+  @@unique([vehicleType, serviceType])
+}
+
+model DriverPricing {
+  id          String      @id @default(cuid())
+  vehicleId   String
+  vehicle     Vehicle     @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  serviceType ServiceType
+  hourlyRate  Decimal     @db.Decimal(10, 2)
+  dailyRate   Decimal     @db.Decimal(10, 2)
+  setBy       Role
+  updatedAt   DateTime    @updatedAt
+
+  @@unique([vehicleId, serviceType])
+}
+
+model PricingRequest {
+  id           String        @id @default(cuid())
+  vehicleId    String
+  vehicle      Vehicle       @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  serviceType  ServiceType
+  hourlyRate   Decimal       @db.Decimal(10, 2)
+  dailyRate    Decimal       @db.Decimal(10, 2)
+  status       RequestStatus @default(PENDING)
+  adminNote    String?
+  requestedAt  DateTime      @default(now())
+  reviewedAt   DateTime?
+  reviewedById String?
+
+  @@index([status, requestedAt])
+}
+
+model VehicleBlock {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  startTime DateTime @db.Timestamptz(3)
+  endTime   DateTime @db.Timestamptz(3)
+  reason    String?
+
+  @@index([vehicleId, startTime, endTime])
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  bookingNumber   String        @unique
+  customerId      String
+  customer        User          @relation("CustomerBookings", fields: [customerId], references: [id])
+  vehicleId       String
+  vehicle         Vehicle       @relation(fields: [vehicleId], references: [id])
+  driverProfileId String
+  driver          DriverProfile @relation("DriverTrips", fields: [driverProfileId], references: [id])
+
+  serviceType  ServiceType
+  startCityId  String
+  startCity    City        @relation("StartCity", fields: [startCityId], references: [id])
+  endCityId    String
+  endCity      City        @relation("EndCity", fields: [endCityId], references: [id])
+  startTime    DateTime    @db.Timestamptz(3)
+  endTime      DateTime    @db.Timestamptz(3)
+  blockedUntil DateTime    @db.Timestamptz(3)
+
+  billableDays      Int
+  billableHours     Int
+  appliedDailyRate  Decimal @db.Decimal(10, 2)
+  appliedHourlyRate Decimal @db.Decimal(10, 2)
+  rateSource        String
+  totalPrice        Decimal @db.Decimal(10, 2)
+  currency          String  @default("LKR")
+  commissionRate    Decimal @db.Decimal(5, 4) @default(0)
+  commissionAmount  Decimal @db.Decimal(10, 2) @default(0)
+
+  status         BookingStatus @default(CONFIRMED)
+  paymentStatus  PaymentStatus @default(UNPAID)
+  customerNote   String?
+  cancelledAt    DateTime?
+  cancelledBy    Role?
+  cancelReason   String?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  reminderSentAt DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([vehicleId, startTime, blockedUntil])
+  @@index([driverProfileId, status])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  meta       Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model EmailLog {
+  id        String    @id @default(cuid())
+  to        String
+  subject   String
+  template  String
+  status    String    @default("PENDING")
+  payload   Json?
+  error     String?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+  sentAt    DateTime?
+
+  @@index([status, createdAt])
+}

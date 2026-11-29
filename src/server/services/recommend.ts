@@ -1,0 +1,153 @@
+import { addHours } from "date-fns";
+import type { ServiceType, VehicleType } from "@prisma/client";
+import { getSettings, type DbClient } from "./settings";
+import { resolveAndCalculatePrice } from "./pricing";
+
+export interface RecommendedVehicle {
+  id: string;
+  slug: string;
+  make: string;
+  model: string;
+  year: number;
+  vehicleType: VehicleType;
+  seats: number;
+  transmission: string;
+  hasAC: boolean;
+  kmPerLiter: number;
+  coverPhoto: string;
+  homeCityName: string;
+  driverName: string;
+  yearsExperience: number;
+  sameType: boolean;
+  dailyRate: number;
+  hourlyRate: number;
+  totalPrice: number;
+  currency: string;
+}
+
+/**
+ * Finds alternative vehicles that pass ALL checks for the exact trip inputs (§9.8 & BKG-06):
+ * - Same vehicleType first, then others
+ * - Within each group: total price asc, tie-break driver yearsExperience desc
+ * - Capped at 24 candidates, returning top `limit` (default 6)
+ */
+export async function getRecommendations(
+  db: DbClient,
+  params: {
+    excludeVehicleId: string;
+    originalVehicleType: VehicleType;
+    serviceType: ServiceType;
+    startCityId: string;
+    endCityId: string;
+    startTime: Date;
+    endTime: Date;
+    currentUserId?: string;
+    limit?: number;
+  }
+): Promise<{ items: RecommendedVehicle[]; totalMatching: number }> {
+  const settings = await getSettings(db);
+  const now = new Date();
+  const minStart = addHours(now, settings.minLeadTimeHours);
+
+  if (
+    params.endTime.getTime() <= params.startTime.getTime() ||
+    params.startTime.getTime() < minStart.getTime()
+  ) {
+    return { items: [], totalMatching: 0 };
+  }
+
+  const durationMs = params.endTime.getTime() - params.startTime.getTime();
+  if (durationMs > settings.maxTripDays * 24 * 3_600_000) {
+    return { items: [], totalMatching: 0 };
+  }
+
+  const requestedBlockedUntil = addHours(params.endTime, settings.bufferHours);
+
+  const candidates = await db.vehicle.findMany({
+    where: {
+      id: { not: params.excludeVehicleId },
+      isListed: true,
+      offeredService: { in: [params.serviceType, "BOTH"] },
+      driverProfile: {
+        isRemoved: false,
+        isProfileComplete: true,
+        ...(params.currentUserId
+          ? { userId: { not: params.currentUserId } }
+          : {}),
+        AND: [
+          { serviceCities: { some: { cityId: params.startCityId } } },
+          { serviceCities: { some: { cityId: params.endCityId } } },
+        ],
+      },
+      bookings: {
+        none: {
+          status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+          startTime: { lt: requestedBlockedUntil },
+          blockedUntil: { gt: params.startTime },
+        },
+      },
+      blocks: {
+        none: {
+          startTime: { lt: params.endTime },
+          endTime: { gt: params.startTime },
+        },
+      },
+    },
+    include: {
+      driverProfile: {
+        include: {
+          homeCity: true,
+        },
+      },
+    },
+    take: 48,
+  });
+
+  const priced: RecommendedVehicle[] = [];
+  for (const v of candidates) {
+    const quote = await resolveAndCalculatePrice(db, {
+      vehicleId: v.id,
+      vehicleType: v.vehicleType,
+      serviceType: params.serviceType,
+      startTime: params.startTime,
+      endTime: params.endTime,
+      currency: settings.currency,
+    });
+    if (!quote) continue;
+
+    priced.push({
+      id: v.id,
+      slug: v.slug,
+      make: v.make,
+      model: v.model,
+      year: v.year,
+      vehicleType: v.vehicleType,
+      seats: v.seats,
+      transmission: v.transmission,
+      hasAC: v.hasAC,
+      kmPerLiter: v.kmPerLiter,
+      coverPhoto: v.photos[0] ?? "/images/car-placeholder.svg",
+      homeCityName: v.driverProfile.homeCity?.name ?? "Sri Lanka",
+      driverName: v.driverProfile.displayName ?? "Verified Driver",
+      yearsExperience: v.driverProfile.yearsExperience ?? 0,
+      sameType: v.vehicleType === params.originalVehicleType,
+      dailyRate: Number(quote.appliedDailyRate.toFixed(2)),
+      hourlyRate: Number(quote.appliedHourlyRate.toFixed(2)),
+      totalPrice: Number(quote.totalPrice.toFixed(2)),
+      currency: settings.currency,
+    });
+  }
+
+  priced.sort((a, b) => {
+    if (a.sameType !== b.sameType) return a.sameType ? -1 : 1;
+    if (a.totalPrice !== b.totalPrice) return a.totalPrice - b.totalPrice;
+    return b.yearsExperience - a.yearsExperience;
+  });
+
+  const capped = priced.slice(0, 24);
+  const limit = params.limit ?? 6;
+  return {
+    items: capped.slice(0, limit),
+    totalMatching: capped.length,
+  };
+}
