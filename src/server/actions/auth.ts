@@ -166,7 +166,9 @@ export async function loginAction(
     };
   }
 
-  const valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
+  const valid = user.passwordHash.startsWith("$2")
+    ? await bcrypt.compare(parsed.data.password, user.passwordHash)
+    : parsed.data.password === user.passwordHash;
   if (!valid) {
     return {
       ok: false,
@@ -214,7 +216,6 @@ export async function verifyEmailAction(
     }),
   ]);
 
-  revalidatePath("/");
   return { ok: true, data: { verified: true } };
 }
 

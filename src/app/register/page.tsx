@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { registerAction } from "@/server/actions/auth";
 
@@ -185,9 +186,8 @@ function RegisterForm() {
             >
               Password (minimum 8 characters)
             </label>
-            <Input
+            <PasswordInput
               id="reg-password"
-              type="password"
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

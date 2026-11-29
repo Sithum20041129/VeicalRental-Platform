@@ -2,15 +2,15 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { loginAction } from "@/server/actions/auth";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextUrl = searchParams.get("next");
 
@@ -25,23 +25,23 @@ function LoginForm() {
     setError(null);
 
     const res = await loginAction({ email, password });
-    setLoading(false);
 
     if (!res.ok) {
+      setLoading(false);
       setError(res.message);
       return;
     }
 
+    let destination = "/account/bookings";
     if (nextUrl && nextUrl.startsWith("/")) {
-      router.push(nextUrl);
+      destination = nextUrl;
     } else if (res.data.role === "ADMIN") {
-      router.push("/admin");
+      destination = "/admin";
     } else if (res.data.role === "DRIVER") {
-      router.push("/driver");
-    } else {
-      router.push("/account/bookings");
+      destination = "/driver";
     }
-    router.refresh();
+
+    window.location.assign(destination);
   }
 
   return (
@@ -93,9 +93,8 @@ function LoginForm() {
                 Forgot password?
               </Link>
             </div>
-            <Input
+            <PasswordInput
               id="login-password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}

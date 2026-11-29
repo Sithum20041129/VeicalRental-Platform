@@ -1,6 +1,13 @@
-import { PrismaClient, ServiceType, VehicleType } from "@prisma/client";
-import bcrypt from "bcryptjs";
-import { addDays, addHours } from "date-fns";
+import {
+  BookingStatus,
+  OfferedService,
+  PrismaClient,
+  RequestStatus,
+  Role,
+  ServiceType,
+  VehicleType,
+} from "@prisma/client";
+import { addHours } from "date-fns";
 
 const prisma = new PrismaClient();
 
@@ -9,536 +16,735 @@ const CITIES = [
   { name: "Kandy", slug: "kandy", region: "Central", lat: 7.2906, lng: 80.6337 },
   { name: "Galle", slug: "galle", region: "Southern", lat: 6.0535, lng: 80.221 },
   { name: "Negombo", slug: "negombo", region: "Western", lat: 7.2008, lng: 79.8737 },
-  { name: "Ella", slug: "ella", region: "Uva", lat: 6.8667, lng: 81.0466 },
-  { name: "Sigiriya", slug: "sigiriya", region: "Central", lat: 7.957, lng: 80.7603 },
-  { name: "Nuwara Eliya", slug: "nuwara-eliya", region: "Central", lat: 6.9497, lng: 80.7891 },
-  { name: "Jaffna", slug: "jaffna", region: "Northern", lat: 9.6615, lng: 80.0255 },
   { name: "Bentota", slug: "bentota", region: "Southern", lat: 6.4216, lng: 79.9979 },
+  { name: "Ella", slug: "ella", region: "Uva", lat: 6.8667, lng: 81.0466 },
+  { name: "Nuwara Eliya", slug: "nuwara-eliya", region: "Central", lat: 6.9497, lng: 80.7891 },
+  { name: "Sigiriya", slug: "sigiriya", region: "Central", lat: 7.957, lng: 80.7603 },
+  { name: "Yala", slug: "yala", region: "Southern", lat: 6.3728, lng: 81.5169 },
+  { name: "Hambantota", slug: "hambantota", region: "Southern", lat: 6.1429, lng: 81.1212 },
+  { name: "Jaffna", slug: "jaffna", region: "Northern", lat: 9.6615, lng: 80.0255 },
   { name: "Trincomalee", slug: "trincomalee", region: "Eastern", lat: 8.5874, lng: 81.2152 },
   { name: "Anuradhapura", slug: "anuradhapura", region: "North Central", lat: 8.3114, lng: 80.4037 },
   { name: "Matara", slug: "matara", region: "Southern", lat: 5.9549, lng: 80.555 },
-  { name: "Mirissa", slug: "mirissa", region: "Southern", lat: 5.9483, lng: 80.4716 },
-  { name: "Dambulla", slug: "dambulla", region: "Central", lat: 7.8742, lng: 80.6511 },
-];
-
-const GLOBAL_PRICING: Array<{
-  vehicleType: VehicleType;
-  serviceType: ServiceType;
-  hourlyRate: string;
-  dailyRate: string;
-}> = [
-  { vehicleType: "COMPACT", serviceType: "WITHOUT_DRIVER", hourlyRate: "1100.00", dailyRate: "8500.00" },
-  { vehicleType: "COMPACT", serviceType: "WITH_DRIVER", hourlyRate: "1500.00", dailyRate: "12000.00" },
-  { vehicleType: "SEDAN", serviceType: "WITHOUT_DRIVER", hourlyRate: "1500.00", dailyRate: "12000.00" },
-  { vehicleType: "SEDAN", serviceType: "WITH_DRIVER", hourlyRate: "2100.00", dailyRate: "16500.00" },
-  { vehicleType: "SUV", serviceType: "WITHOUT_DRIVER", hourlyRate: "2500.00", dailyRate: "20000.00" },
-  { vehicleType: "SUV", serviceType: "WITH_DRIVER", hourlyRate: "3200.00", dailyRate: "26000.00" },
-  { vehicleType: "VAN", serviceType: "WITHOUT_DRIVER", hourlyRate: "2300.00", dailyRate: "18000.00" },
-  { vehicleType: "VAN", serviceType: "WITH_DRIVER", hourlyRate: "3000.00", dailyRate: "24000.00" },
-  { vehicleType: "LUXURY", serviceType: "WITHOUT_DRIVER", hourlyRate: "4000.00", dailyRate: "32000.00" },
-  { vehicleType: "LUXURY", serviceType: "WITH_DRIVER", hourlyRate: "5000.00", dailyRate: "40000.00" },
-  { vehicleType: "MINI_BUS", serviceType: "WITHOUT_DRIVER", hourlyRate: "3800.00", dailyRate: "30000.00" },
-  { vehicleType: "MINI_BUS", serviceType: "WITH_DRIVER", hourlyRate: "4800.00", dailyRate: "38000.00" },
 ];
 
 async function main() {
-  console.log("Seeding RideFlow database...");
+  console.log("Starting database purge and seeding...");
 
-  // 1. Settings
+  // 1. Clean existing records in foreign-key safe order
+  await prisma.emailLog.deleteMany();
+  await prisma.auditLog.deleteMany();
+  await prisma.booking.deleteMany();
+  await prisma.vehicleBlock.deleteMany();
+  await prisma.pricingRequest.deleteMany();
+  await prisma.driverPricing.deleteMany();
+  await prisma.globalPricing.deleteMany();
+  await prisma.vehicle.deleteMany();
+  await prisma.driverServiceCity.deleteMany();
+  await prisma.driverProfile.deleteMany();
+  await prisma.emailVerificationToken.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
+  await prisma.user.deleteMany();
+
+  console.log("Database cleared.");
+
+  // Placeholder string (no password hashing; Clerk auth planned later)
+  const placeholderPassword = "Password@123";
+
+  // 1b. Settings
   const defaultSettings: Record<string, unknown> = {
     bufferHours: 2,
     minLeadTimeHours: 2,
     maxTripDays: 30,
     cancellationWindowHours: 24,
     commissionRate: 0,
-    currency: "LKR",
+    currency: "USD",
     timezone: "Asia/Colombo",
     requireLicenseForSelfDrive: true,
     guardrailPercent: 50,
-    contactEmail: "bookings@rideflow.lk",
-    contactPhone: "+94 11 234 5678",
+    contactEmail: "admin@rideflow.com",
+    contactPhone: "+94771234567",
   };
 
   for (const [key, value] of Object.entries(defaultSettings)) {
     await prisma.setting.upsert({
       where: { key },
-      update: {},
+      update: { value: value as never },
       create: { key, value: value as never },
     });
   }
 
-  // 2. Cities
+  // 1c. Cities
   const cityMap = new Map<string, string>();
   for (const city of CITIES) {
     const row = await prisma.city.upsert({
       where: { slug: city.slug },
-      update: { name: city.name, region: city.region, lat: city.lat, lng: city.lng },
+      update: { name: city.name, region: city.region, lat: city.lat, lng: city.lng, isActive: true },
       create: city,
     });
     cityMap.set(city.slug, row.id);
   }
+  const cityId = (slug: string) => {
+    const id = cityMap.get(slug);
+    if (!id) throw new Error(`Missing city slug: ${slug}`);
+    return id;
+  };
 
-  // 3. Global Pricing
-  for (const row of GLOBAL_PRICING) {
-    await prisma.globalPricing.upsert({
-      where: {
-        vehicleType_serviceType: {
-          vehicleType: row.vehicleType,
-          serviceType: row.serviceType,
-        },
+  // 2. Global Pricing Matrix (VehicleType x ServiceType)
+  console.log("Seeding Global Pricing Matrix...");
+  const pricingMatrix = [
+    { vehicleType: VehicleType.COMPACT, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "3.50", daily: "30.00" },
+    { vehicleType: VehicleType.COMPACT, serviceType: ServiceType.WITH_DRIVER, hourly: "5.00", daily: "45.00" },
+    { vehicleType: VehicleType.SEDAN, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "5.00", daily: "45.00" },
+    { vehicleType: VehicleType.SEDAN, serviceType: ServiceType.WITH_DRIVER, hourly: "7.00", daily: "65.00" },
+    { vehicleType: VehicleType.SUV, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "8.00", daily: "75.00" },
+    { vehicleType: VehicleType.SUV, serviceType: ServiceType.WITH_DRIVER, hourly: "11.00", daily: "100.00" },
+    { vehicleType: VehicleType.VAN, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "9.00", daily: "85.00" },
+    { vehicleType: VehicleType.VAN, serviceType: ServiceType.WITH_DRIVER, hourly: "12.00", daily: "110.00" },
+    { vehicleType: VehicleType.LUXURY, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "18.00", daily: "160.00" },
+    { vehicleType: VehicleType.LUXURY, serviceType: ServiceType.WITH_DRIVER, hourly: "22.00", daily: "200.00" },
+    { vehicleType: VehicleType.MINI_BUS, serviceType: ServiceType.WITH_DRIVER, hourly: "25.00", daily: "230.00" },
+  ];
+
+  for (const price of pricingMatrix) {
+    await prisma.globalPricing.create({
+      data: {
+        vehicleType: price.vehicleType,
+        serviceType: price.serviceType,
+        hourlyRate: price.hourly,
+        dailyRate: price.daily,
       },
-      update: {},
-      create: row,
     });
   }
 
-  // 4. Admin account
-  const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? "admin@rideflow.lk").toLowerCase();
-  const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? "AdminPassword123!";
-  const adminHash = await bcrypt.hash(adminPassword, 12);
-
-  await prisma.user.upsert({
-    where: { email: adminEmail },
-    update: {},
-    create: {
-      email: adminEmail,
-      name: "Ruwan Perera",
-      phone: "+94 77 100 0001",
-      passwordHash: adminHash,
-      role: "ADMIN",
+  // 3. Seed Platform Admin
+  console.log("Seeding Admin...");
+  const adminUser = await prisma.user.create({
+    data: {
+      email: "admin@rideflow.com",
+      name: "Ruwan Wickramasinghe (Owner)",
+      phone: "+94771234567",
+      passwordHash: placeholderPassword,
+      role: Role.ADMIN,
+      isActive: true,
       emailVerifiedAt: new Date(),
-      mustChangePassword: true,
     },
   });
 
-  // 5. Sample Customer
-  const customerHash = await bcrypt.hash("Customer123!", 12);
-  const customer = await prisma.user.upsert({
-    where: { email: "nimali@example.lk" },
-    update: {},
-    create: {
-      email: "nimali@example.lk",
+  // 4. Seed Customers
+  console.log("Seeding Customers...");
+  const customer1 = await prisma.user.create({
+    data: {
+      email: "nimali.customer@gmail.com",
       name: "Nimali Fernando",
-      phone: "+94 77 234 5678",
-      passwordHash: customerHash,
-      role: "CUSTOMER",
+      phone: "+94719876543",
+      passwordHash: placeholderPassword,
+      role: Role.CUSTOMER,
+      isActive: true,
       emailVerifiedAt: new Date(),
       licenseNumber: "B2948102",
       licensePhotoUrl: "/images/vehicles/license-sample.svg",
     },
   });
 
-  // 6. Sample Drivers & Vehicles
-  const driverHash = await bcrypt.hash("Driver123!", 12);
+  const customer2 = await prisma.user.create({
+    data: {
+      email: "john.tourist@gmail.com",
+      name: "John Miller",
+      phone: "+447911123456",
+      passwordHash: placeholderPassword,
+      role: Role.CUSTOMER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
 
-  const sampleDrivers = [
-    {
-      email: "kamal@rideflow.lk",
-      name: "Kamal Jayawardena",
-      phone: "+94 77 301 1122",
-      displayName: "Kamal Jayawardena",
-      age: 45,
-      yearsExperience: 12,
-      bio: "Experienced chauffeur specializing in cultural triangle, hill country, and airport transfers across Sri Lanka. Fluent in English and Sinhala.",
-      photoUrl: "/images/drivers/driver-1.svg",
-      homeCitySlug: "colombo",
-      serviceCitySlugs: ["colombo", "negombo", "kandy", "galle", "bentota", "ella", "sigiriya"],
-      vehicle: {
-        slug: "2022-toyota-kdh-van-colombo-a1b2c3",
-        make: "Toyota",
-        model: "HiAce KDH",
-        year: 2022,
-        vehicleType: "VAN" as VehicleType,
-        licensePlate: "WP-PH-4821",
-        seats: 9,
-        transmission: "Automatic",
-        hasAC: true,
-        kmPerLiter: 11.5,
-        offeredService: "WITH_DRIVER" as const,
-        description:
-          "Spacious high-roof 9-seater touring van with dual-zone A/C, reclining captain seats, and generous luggage capacity for family or group tours.",
-        conditions:
-          "Full tank at start. No smoking inside the cabin. Driver accommodation included on multi-day outstation trips.",
-        photos: [
-          "/images/vehicles/van-1.svg",
-          "/images/vehicles/van-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/van-1.svg",
-        ],
-      },
+  // 5. Seed Drivers & Complete Vehicle Profiles with Real Automotive Photos
+  console.log("Seeding Drivers & Vehicles...");
+
+  // Helper to attach serviceCities
+  async function attachCities(driverProfileId: string, slugs: string[]) {
+    await prisma.driverServiceCity.createMany({
+      data: slugs.map((slug) => ({
+        driverProfileId,
+        cityId: cityId(slug),
+      })),
+    });
+  }
+
+  // DRIVER 1: Kamal Perera - Sedan (Both With/Without Driver)
+  const driverUser1 = await prisma.user.create({
+    data: {
+      email: "kamal.driver@gmail.com",
+      name: "Kamal Perera",
+      phone: "+94772345678",
+      passwordHash: placeholderPassword,
+      role: Role.DRIVER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
     },
-    {
-      email: "dilshan@rideflow.lk",
-      name: "Dilshan Silva",
-      phone: "+94 71 442 8899",
-      displayName: "Dilshan Silva",
-      age: 36,
-      yearsExperience: 9,
-      bio: "Friendly, punctual driver offering clean hybrid sedans for both self-drive renters and chauffeured business or leisure trips.",
-      photoUrl: "/images/drivers/driver-2.svg",
-      homeCitySlug: "colombo",
-      serviceCitySlugs: ["colombo", "negombo", "galle", "kandy", "bentota", "matara"],
-      vehicle: {
-        slug: "2023-toyota-prius-colombo-d4e5f6",
-        make: "Toyota",
-        model: "Prius",
-        year: 2023,
-        vehicleType: "SEDAN" as VehicleType,
-        licensePlate: "WP-CBD-9104",
-        seats: 5,
-        transmission: "Automatic",
-        hasAC: true,
-        kmPerLiter: 22.0,
-        offeredService: "BOTH" as const,
-        description:
-          "Fuel-efficient 2023 Toyota Prius hybrid sedan with Apple CarPlay, reverse camera, and whisper-quiet cabin ideal for coastal and highway drives.",
-        conditions:
-          "Valid driving licence required for self-drive. Return with the same fuel level. Standard insurance included.",
-        photos: [
-          "/images/vehicles/sedan-1.svg",
-          "/images/vehicles/sedan-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/sedan-1.svg",
-        ],
-      },
-    },
-    {
-      email: "suresh@rideflow.lk",
-      name: "Suresh Kumar",
-      phone: "+94 76 550 3311",
-      displayName: "Suresh Kumar",
-      age: 41,
+  });
+
+  const driverProfile1 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser1.id,
+      displayName: "Kamal Perera",
+      age: 42,
       yearsExperience: 14,
-      bio: "Mountain and wildlife route specialist based in Kandy. Safe, smooth driving through Ella, Nuwara Eliya, and Sigiriya.",
-      photoUrl: "/images/drivers/driver-3.svg",
-      homeCitySlug: "kandy",
-      serviceCitySlugs: ["kandy", "ella", "nuwara-eliya", "sigiriya", "dambulla", "colombo"],
-      vehicle: {
-        slug: "2021-mitsubishi-montero-kandy-g7h8i9",
-        make: "Mitsubishi",
-        model: "Montero Sport",
-        year: 2021,
-        vehicleType: "SUV" as VehicleType,
-        licensePlate: "CP-CAP-7730",
-        seats: 7,
-        transmission: "Automatic",
-        hasAC: true,
-        kmPerLiter: 10.5,
-        offeredService: "BOTH" as const,
-        description:
-          "Comfortable 4x4 7-seater SUV built for hill-country roads and long Sri Lankan road trips, featuring leather seats and rear climate control.",
-        conditions:
-          "Self-drive renters must be 23+ with a valid licence. No off-road racing. Pets allowed in carriers with prior note.",
-        photos: [
-          "/images/vehicles/suv-1.svg",
-          "/images/vehicles/suv-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/suv-1.svg",
-        ],
-      },
+      bio: "Former luxury hotel chauffeur. Fluent in English and Sinhala. Safe, punctual, and well-versed in central & southern travel routes.",
+      photoUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80",
+      homeCityId: cityId("colombo"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: false,
     },
-    {
-      email: "kasun@rideflow.lk",
-      name: "Kasun Bandara",
-      phone: "+94 77 889 2210",
-      displayName: "Kasun Bandara",
-      age: 32,
+  });
+  await attachCities(driverProfile1.id, ["colombo", "kandy", "galle", "negombo", "bentota"]);
+
+  const vehicleSedan = await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile1.id,
+      slug: "toyota-premio-2021-colombo-wp-cae-1029",
+      make: "Toyota",
+      model: "Premio F-Superior",
+      year: 2021,
+      vehicleType: VehicleType.SEDAN,
+      licensePlate: "WP CAE-1029",
+      seats: 4,
+      transmission: "Automatic",
+      hasAC: true,
+      kmPerLiter: 15.5,
+      conditions:
+        "Dual-zone climate control A/C. Max 150 km per day included for self-drive. Clean interior, non-smoking vehicle. Fuel policy: Full-to-Full. $100 refundable security deposit for self-drive.",
+      description:
+        "Pristine white Toyota Premio F-Superior. Highly comfortable executive sedan ideal for family airport transfers, business travel, and city-to-city touring. Fully serviced with brand-new tires.",
+      offeredService: OfferedService.BOTH,
+      isListed: true,
+      photos: [
+        "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1619767886558-efdc259cde1a?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1617814076367-b759c7d7e738?auto=format&fit=crop&w=1200&q=80",
+      ],
+    },
+  });
+
+  // DRIVER 2: Sunil Jayasuriya - Van (ONLY With Driver)
+  const driverUser2 = await prisma.user.create({
+    data: {
+      email: "sunil.van@gmail.com",
+      name: "Sunil Jayasuriya",
+      phone: "+94773456789",
+      passwordHash: placeholderPassword,
+      role: Role.DRIVER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
+
+  const driverProfile2 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser2.id,
+      displayName: "Sunil Jayasuriya",
+      age: 49,
+      yearsExperience: 22,
+      bio: "Certified tourist guide lecturer with 22 years of island-wide round-trip experience. Specialist in wildlife safaris, hill-country tours, and family holidays.",
+      photoUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=600&q=80",
+      homeCityId: cityId("negombo"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: false,
+    },
+  });
+  await attachCities(driverProfile2.id, [
+    "colombo",
+    "negombo",
+    "kandy",
+    "galle",
+    "ella",
+    "nuwara-eliya",
+    "sigiriya",
+    "yala",
+  ]);
+
+  const vehicleVan = await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile2.id,
+      slug: "toyota-hiace-kdh-2019-negombo-wp-pd-8821",
+      make: "Toyota",
+      model: "HiAce KDH Super GL (High Roof)",
+      year: 2019,
+      vehicleType: VehicleType.VAN,
+      licensePlate: "WP PD-8821",
+      seats: 9,
+      transmission: "Automatic",
+      hasAC: true,
+      kmPerLiter: 11.0,
+      conditions:
+        "Driver trip service ONLY (Owner does not allow self-drive). Dual A/C with line vents for every passenger row. Reclining velvet captain seats. Large rear luggage compartment for up to 8 large suitcases. Free onboard Wi-Fi & chilled bottled water included.",
+      description:
+        "Spacious and comfortable Toyota HiAce KDH Super GL. The preferred choice for foreign tourist groups, corporate delegations, and large families touring across Sri Lanka. Experienced driver provided.",
+      offeredService: OfferedService.WITH_DRIVER,
+      isListed: true,
+      photos: [
+        "https://images.unsplash.com/photo-1565043666747-69f6646db940?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1570125909232-eb263c188f7e?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1527786356703-4b100091cd2c?auto=format&fit=crop&w=1200&q=80",
+      ],
+    },
+  });
+
+  // DRIVER 3: Dinesh Chandimal - Compact (ONLY Without Driver / Self Drive)
+  const driverUser3 = await prisma.user.create({
+    data: {
+      email: "dinesh.compact@gmail.com",
+      name: "Dinesh Chandimal",
+      phone: "+94774567890",
+      passwordHash: placeholderPassword,
+      role: Role.DRIVER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
+
+  const driverProfile3 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser3.id,
+      displayName: "Dinesh Chandimal",
+      age: 29,
       yearsExperience: 6,
-      bio: "Galle and southern coast specialist providing reliable compact cars for independent travellers and beach hoppers.",
-      photoUrl: "/images/drivers/driver-4.svg",
-      homeCitySlug: "galle",
-      serviceCitySlugs: ["galle", "mirissa", "matara", "bentota", "colombo"],
-      vehicle: {
-        slug: "2023-suzuki-swift-galle-j1k2l3",
-        make: "Suzuki",
-        model: "Swift",
-        year: 2023,
-        vehicleType: "COMPACT" as VehicleType,
-        licensePlate: "SP-CBI-3382",
-        seats: 5,
-        transmission: "Automatic",
-        hasAC: true,
-        kmPerLiter: 19.5,
-        offeredService: "WITHOUT_DRIVER" as const,
-        description:
-          "Nimble, easy-to-park 2023 Suzuki Swift with crisp A/C and Bluetooth audio. Perfect for coastal towns and city errands.",
-        conditions:
-          "Self-drive only. Driving licence photo required before confirmation. Refundable security deposit arranged at pickup.",
-        photos: [
-          "/images/vehicles/compact-1.svg",
-          "/images/vehicles/compact-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/compact-1.svg",
-        ],
-      },
+      bio: "Renting my well-maintained fuel-efficient hatchback for responsible daily and weekly commuters in Colombo.",
+      photoUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=600&q=80",
+      homeCityId: cityId("colombo"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: false,
     },
-    {
-      email: "rohan@rideflow.lk",
-      name: "Rohan Wijesinghe",
-      phone: "+94 77 990 4567",
-      displayName: "Rohan Wijesinghe",
-      age: 48,
-      yearsExperience: 18,
-      bio: "Executive chauffeur with 18 years serving corporate guests, diplomats, and luxury resort transfers out of Colombo.",
-      photoUrl: "/images/drivers/driver-1.svg",
-      homeCitySlug: "colombo",
-      serviceCitySlugs: ["colombo", "negombo", "bentota", "galle", "kandy"],
-      vehicle: {
-        slug: "2024-mercedes-e200-colombo-m4n5o6",
-        make: "Mercedes-Benz",
-        model: "E200 AMG Line",
-        year: 2024,
-        vehicleType: "LUXURY" as VehicleType,
-        licensePlate: "WP-CBY-0018",
-        seats: 5,
-        transmission: "Automatic",
-        hasAC: true,
-        kmPerLiter: 13.5,
-        offeredService: "WITH_DRIVER" as const,
-        description:
-          "Flagship executive sedan with ambient lighting, plush leather interior, bottled water, and Wi-Fi hotspot for VIP airport and city travel.",
-        conditions:
-          "Chauffeur-driven only. Smart-casual dress code by driver guaranteed. Wait time grace period of 45 minutes for airport pickups.",
-        photos: [
-          "/images/vehicles/luxury-1.svg",
-          "/images/vehicles/sedan-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/luxury-1.svg",
-        ],
-      },
+  });
+  await attachCities(driverProfile3.id, ["colombo", "negombo", "galle"]);
+
+  const vehicleCompact = await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile3.id,
+      slug: "suzuki-wagon-r-stingray-2022-colombo-wp-cbg-4432",
+      make: "Suzuki",
+      model: "Wagon R Stingray Hybrid",
+      year: 2022,
+      vehicleType: VehicleType.COMPACT,
+      licensePlate: "WP CBG-4432",
+      seats: 4,
+      transmission: "Automatic",
+      hasAC: true,
+      kmPerLiter: 19.5,
+      conditions:
+        "Self-drive rental ONLY (Driver trip service not offered). Valid driver's license copy required before checkout. $50 refundable deposit upon collection. No smoking or pets inside.",
+      description:
+        "Ultra-economical Suzuki Stingray Hybrid with modern features like Head-Up Display (HUD), reverse camera, Apple CarPlay, and incredible 19.5 km/L fuel efficiency. Effortless to park anywhere in the city.",
+      offeredService: OfferedService.WITHOUT_DRIVER,
+      isListed: true,
+      photos: [
+        "https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1508974239320-0a029497e820?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1200&q=80",
+      ],
     },
-    {
-      email: "mahesh@rideflow.lk",
-      name: "Mahesh Ratnayake",
-      phone: "+94 77 612 7890",
-      displayName: "Mahesh Ratnayake",
-      age: 44,
-      yearsExperience: 15,
-      bio: "Group tour specialist operating island-wide coaches for weddings, corporate retreats, and multi-family holidays.",
-      photoUrl: "/images/drivers/driver-2.svg",
-      homeCitySlug: "negombo",
-      serviceCitySlugs: ["negombo", "colombo", "kandy", "anuradhapura", "trincomalee", "jaffna", "sigiriya", "galle"],
-      vehicle: {
-        slug: "2022-toyota-coaster-negombo-p7q8r9",
-        make: "Toyota",
-        model: "Coaster",
-        year: 2022,
-        vehicleType: "MINI_BUS" as VehicleType,
-        licensePlate: "WP-NA-6620",
-        seats: 26,
-        transmission: "Manual",
-        hasAC: true,
-        kmPerLiter: 7.5,
-        offeredService: "WITH_DRIVER" as const,
-        description:
-          "26-seat air-conditioned Toyota Coaster mini-bus with PA microphone, overhead luggage racks, and wide panoramic windows for island tours.",
-        conditions:
-          "Chauffeur-driven only. Ideal for groups of 12–26 passengers. Please share your itinerary in booking notes.",
-        photos: [
-          "/images/vehicles/minibus-1.svg",
-          "/images/vehicles/van-2.svg",
-          "/images/vehicles/interior-1.svg",
-          "/images/vehicles/minibus-1.svg",
-        ],
-      },
+  });
+
+  // DRIVER 4: Asanka Fernando - Luxury SUV (Both With/Without Driver)
+  const driverUser4 = await prisma.user.create({
+    data: {
+      email: "asanka.suv@gmail.com",
+      name: "Asanka Fernando",
+      phone: "+94775678901",
+      passwordHash: placeholderPassword,
+      role: Role.DRIVER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
     },
-  ];
+  });
 
-  const createdVehicles: Array<{ id: string; driverProfileId: string }> = [];
+  const driverProfile4 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser4.id,
+      displayName: "Asanka Fernando",
+      age: 38,
+      yearsExperience: 16,
+      bio: "VIP protection certified driver. Providing executive SUV transit for business executives, foreign diplomats, and luxury travelers.",
+      photoUrl: "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=600&q=80",
+      homeCityId: cityId("colombo"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: false,
+    },
+  });
+  await attachCities(driverProfile4.id, [
+    "colombo",
+    "kandy",
+    "galle",
+    "bentota",
+    "nuwara-eliya",
+    "hambantota",
+  ]);
 
-  for (const d of sampleDrivers) {
-    const user = await prisma.user.upsert({
-      where: { email: d.email },
-      update: {},
-      create: {
-        email: d.email,
-        name: d.name,
-        phone: d.phone,
-        passwordHash: driverHash,
-        role: "DRIVER",
-        emailVerifiedAt: new Date(),
-      },
-    });
+  const vehicleSUV = await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile4.id,
+      slug: "toyota-land-cruiser-prado-tx-2020-colombo-wp-cbf-7007",
+      make: "Toyota",
+      model: "Land Cruiser Prado TX-L",
+      year: 2020,
+      vehicleType: VehicleType.SUV,
+      licensePlate: "WP CBF-7007",
+      seats: 7,
+      transmission: "Automatic",
+      hasAC: true,
+      kmPerLiter: 9.8,
+      conditions:
+        "Premium 4WD SUV with sun-roof. Available both with professional VIP driver or self-drive. Full comprehensive VIP insurance with zero excess. Leather upholstery, cool-box in center console.",
+      description:
+        "Commanding presence and uncompromised luxury. The Toyota Prado TX-L conquers hill-country terrain with effortless comfort. Equipped with 7 leather seats, multi-terrain monitor, and sunroof.",
+      offeredService: OfferedService.BOTH,
+      isListed: true,
+      photos: [
+        "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1519641471654-76ce0107ad1b?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=1200&q=80",
+      ],
+    },
+  });
 
-    const homeCityId = cityMap.get(d.homeCitySlug)!;
-    const profile = await prisma.driverProfile.upsert({
-      where: { userId: user.id },
-      update: {},
-      create: {
-        userId: user.id,
-        displayName: d.displayName,
-        age: d.age,
-        yearsExperience: d.yearsExperience,
-        bio: d.bio,
-        photoUrl: d.photoUrl,
-        homeCityId,
-        onboardingStep: 4,
-        isProfileComplete: true,
-      },
-    });
+  // DRIVER 5: Anusha Senanayake - Luxury Sedan (With Driver)
+  const driverUser5 = await prisma.user.create({
+    data: {
+      email: "anusha.luxury@gmail.com",
+      name: "Anusha Senanayake",
+      phone: "+94776789012",
+      passwordHash: placeholderPassword,
+      role: Role.DRIVER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
 
-    for (const cSlug of d.serviceCitySlugs) {
-      const cityId = cityMap.get(cSlug);
-      if (!cityId) continue;
-      await prisma.driverServiceCity.upsert({
-        where: {
-          driverProfileId_cityId: {
-            driverProfileId: profile.id,
-            cityId,
-          },
-        },
-        update: {},
-        create: {
-          driverProfileId: profile.id,
-          cityId,
-        },
-      });
-    }
+  const driverProfile5 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser5.id,
+      displayName: "Anusha Senanayake",
+      age: 35,
+      yearsExperience: 10,
+      bio: "Professional female chauffeur specialized in wedding car hires, luxury VIP events, and corporate delegations. Highly rated for courtesy and smooth driving.",
+      photoUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=600&q=80",
+      homeCityId: cityId("colombo"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: false,
+    },
+  });
+  await attachCities(driverProfile5.id, [
+    "colombo",
+    "negombo",
+    "bentota",
+    "galle",
+    "kandy",
+  ]);
 
-    const vehicle = await prisma.vehicle.upsert({
-      where: { slug: d.vehicle.slug },
-      update: {},
-      create: {
-        driverProfileId: profile.id,
-        slug: d.vehicle.slug,
-        make: d.vehicle.make,
-        model: d.vehicle.model,
-        year: d.vehicle.year,
-        vehicleType: d.vehicle.vehicleType,
-        licensePlate: d.vehicle.licensePlate,
-        seats: d.vehicle.seats,
-        transmission: d.vehicle.transmission,
-        hasAC: d.vehicle.hasAC,
-        kmPerLiter: d.vehicle.kmPerLiter,
-        offeredService: d.vehicle.offeredService,
-        description: d.vehicle.description,
-        conditions: d.vehicle.conditions,
-        photos: d.vehicle.photos,
-        isListed: true,
-      },
-    });
+  await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile5.id,
+      slug: "mercedes-benz-e-class-e200-2022-colombo-wp-cba-5500",
+      make: "Mercedes-Benz",
+      model: "E-Class E200 AMG Line",
+      year: 2022,
+      vehicleType: VehicleType.LUXURY,
+      licensePlate: "WP CBA-5500",
+      seats: 4,
+      transmission: "Automatic",
+      hasAC: true,
+      kmPerLiter: 12.0,
+      conditions:
+        "With driver only (Self-drive strictly prohibited). Professional suited chauffeur provided. Burmester surround audio system. Ambient interior lighting with 64 colors.",
+      description:
+        "The pinnacle of German luxury. Obsidian black Mercedes-Benz E-Class AMG Line. Ideal for executive airport transfers, weddings, and premium travel throughout Sri Lanka.",
+      offeredService: OfferedService.WITH_DRIVER,
+      isListed: true,
+      photos: [
+        "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1563720223185-11003d516935?auto=format&fit=crop&w=1200&q=80",
+        "https://images.unsplash.com/photo-1542282088-72c9c27ed0cd?auto=format&fit=crop&w=1200&q=80",
+      ],
+    },
+  });
 
-    createdVehicles.push({ id: vehicle.id, driverProfileId: profile.id });
-  }
+  // DRIVER 6: Inactive/Soft-Removed Driver
+  const driverUser6 = await prisma.user.create({
+    data: {
+      email: "archived.driver@gmail.com",
+      name: "Tissa Wijeratne (Former Driver)",
+      phone: "+94770001122",
+      passwordHash: placeholderPassword,
+      role: Role.CUSTOMER,
+      isActive: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
 
-  // Add 1 DriverPricing override and 1 pending PricingRequest for realistic admin demo
-  if (createdVehicles[0]) {
-    await prisma.driverPricing.upsert({
-      where: {
-        vehicleId_serviceType: {
-          vehicleId: createdVehicles[0].id,
-          serviceType: "WITH_DRIVER",
-        },
-      },
-      update: {},
-      create: {
-        vehicleId: createdVehicles[0].id,
-        serviceType: "WITH_DRIVER",
-        hourlyRate: "3200.00",
-        dailyRate: "25500.00",
-        setBy: "DRIVER",
-      },
-    });
-  }
+  const driverProfile6 = await prisma.driverProfile.create({
+    data: {
+      userId: driverUser6.id,
+      displayName: "Tissa Wijeratne (Former Driver)",
+      age: 55,
+      yearsExperience: 25,
+      bio: "Account deactivated by owner upon retirement.",
+      homeCityId: cityId("galle"),
+      onboardingStep: 4,
+      isProfileComplete: true,
+      isRemoved: true,
+      removedAt: new Date(),
+    },
+  });
+  await attachCities(driverProfile6.id, ["galle"]);
 
-  if (createdVehicles[1]) {
-    const existingReq = await prisma.pricingRequest.findFirst({
-      where: { vehicleId: createdVehicles[1].id, status: "PENDING" },
-    });
-    if (!existingReq) {
-      await prisma.pricingRequest.create({
-        data: {
-          vehicleId: createdVehicles[1].id,
-          serviceType: "WITH_DRIVER",
-          hourlyRate: "2400.00",
-          dailyRate: "18500.00",
-          status: "PENDING",
-        },
-      });
-    }
-  }
+  const vehicleArchived = await prisma.vehicle.create({
+    data: {
+      driverProfileId: driverProfile6.id,
+      slug: "nissan-caravan-2015-galle-sp-na-1200",
+      make: "Nissan",
+      model: "Caravan NV350",
+      year: 2015,
+      vehicleType: VehicleType.VAN,
+      licensePlate: "SP NA-1200",
+      seats: 10,
+      transmission: "Manual",
+      hasAC: true,
+      kmPerLiter: 10.0,
+      conditions: "Decommissioned vehicle.",
+      description: "Past active vehicle now archived.",
+      offeredService: OfferedService.WITH_DRIVER,
+      isListed: false,
+      photos: [
+        "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80",
+      ],
+    },
+  });
 
-  // Create a sequence & sample bookings if none exist
+  // 6. Seed Driver Custom Pricing & Pending Admin Approvals
+  console.log("Seeding Custom Pricing Overrides & Requests...");
+
+  await prisma.driverPricing.create({
+    data: {
+      vehicleId: vehicleSUV.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      hourlyRate: "14.00",
+      dailyRate: "125.00",
+      setBy: Role.ADMIN,
+    },
+  });
+
+  await prisma.pricingRequest.create({
+    data: {
+      vehicleId: vehicleSUV.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      hourlyRate: "14.00",
+      dailyRate: "125.00",
+      status: RequestStatus.APPROVED,
+      adminNote: "Approved due to premium vehicle condition and VIP chauffeur service.",
+      reviewedAt: new Date(),
+      reviewedById: adminUser.id,
+    },
+  });
+
+  await prisma.pricingRequest.create({
+    data: {
+      vehicleId: vehicleSedan.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      hourlyRate: "8.50",
+      dailyRate: "75.00",
+      status: RequestStatus.PENDING,
+      adminNote: null,
+      requestedAt: new Date(),
+    },
+  });
+
+  // 7. Seed Realistic Bookings
+  console.log("Seeding Trips & Booking Analytics Data...");
+
+  const now = new Date();
+  const pastDays = (d: number) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+  const futureDays = (d: number, hoursOffset = 0) =>
+    new Date(now.getTime() + d * 24 * 60 * 60 * 1000 + hoursOffset * 60 * 60 * 1000);
+
+  const b1Start = futureDays(2, 9);
+  const b1End = futureDays(4, 17);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0001",
+      customerId: customer1.id,
+      vehicleId: vehicleSedan.id,
+      driverProfileId: driverProfile1.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      startCityId: cityId("colombo"),
+      endCityId: cityId("kandy"),
+      startTime: b1Start,
+      endTime: b1End,
+      blockedUntil: addHours(b1End, 2),
+      billableDays: 2,
+      billableHours: 8,
+      appliedDailyRate: "65.00",
+      appliedHourlyRate: "7.00",
+      rateSource: "GLOBAL",
+      totalPrice: "186.00",
+      currency: "USD",
+      status: BookingStatus.CONFIRMED,
+    },
+  });
+
+  const b2Start = pastDays(1);
+  const b2End = futureDays(1);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0002",
+      customerId: customer2.id,
+      vehicleId: vehicleVan.id,
+      driverProfileId: driverProfile2.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      startCityId: cityId("negombo"),
+      endCityId: cityId("galle"),
+      startTime: b2Start,
+      endTime: b2End,
+      blockedUntil: addHours(b2End, 2),
+      billableDays: 2,
+      billableHours: 0,
+      appliedDailyRate: "110.00",
+      appliedHourlyRate: "12.00",
+      rateSource: "GLOBAL",
+      totalPrice: "220.00",
+      currency: "USD",
+      status: BookingStatus.IN_PROGRESS,
+      startedAt: b2Start,
+    },
+  });
+
+  const b3Start = pastDays(10);
+  const b3End = pastDays(7);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0003",
+      customerId: customer1.id,
+      vehicleId: vehicleSedan.id,
+      driverProfileId: driverProfile1.id,
+      serviceType: ServiceType.WITHOUT_DRIVER,
+      startCityId: cityId("colombo"),
+      endCityId: cityId("galle"),
+      startTime: b3Start,
+      endTime: b3End,
+      blockedUntil: addHours(b3End, 2),
+      billableDays: 3,
+      billableHours: 0,
+      appliedDailyRate: "45.00",
+      appliedHourlyRate: "5.00",
+      rateSource: "GLOBAL",
+      totalPrice: "135.00",
+      currency: "USD",
+      status: BookingStatus.COMPLETED,
+      paymentStatus: "PAID",
+      startedAt: b3Start,
+      completedAt: b3End,
+    },
+  });
+
+  const b4Start = pastDays(20);
+  const b4End = pastDays(15);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0004",
+      customerId: customer2.id,
+      vehicleId: vehicleVan.id,
+      driverProfileId: driverProfile2.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      startCityId: cityId("negombo"),
+      endCityId: cityId("ella"),
+      startTime: b4Start,
+      endTime: b4End,
+      blockedUntil: addHours(b4End, 2),
+      billableDays: 5,
+      billableHours: 0,
+      appliedDailyRate: "110.00",
+      appliedHourlyRate: "12.00",
+      rateSource: "GLOBAL",
+      totalPrice: "550.00",
+      currency: "USD",
+      status: BookingStatus.COMPLETED,
+      paymentStatus: "PAID",
+      startedAt: b4Start,
+      completedAt: b4End,
+    },
+  });
+
+  const b5Start = pastDays(45);
+  const b5End = pastDays(43);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0005",
+      customerId: customer1.id,
+      vehicleId: vehicleArchived.id,
+      driverProfileId: driverProfile6.id,
+      serviceType: ServiceType.WITH_DRIVER,
+      startCityId: cityId("galle"),
+      endCityId: cityId("galle"),
+      startTime: b5Start,
+      endTime: b5End,
+      blockedUntil: addHours(b5End, 2),
+      billableDays: 2,
+      billableHours: 0,
+      appliedDailyRate: "90.00",
+      appliedHourlyRate: "10.00",
+      rateSource: "GLOBAL",
+      totalPrice: "180.00",
+      currency: "USD",
+      status: BookingStatus.COMPLETED,
+      paymentStatus: "PAID",
+      startedAt: b5Start,
+      completedAt: b5End,
+    },
+  });
+
+  const b6Start = pastDays(5);
+  const b6End = pastDays(4);
+  await prisma.booking.create({
+    data: {
+      bookingNumber: "BK-2025-0006",
+      customerId: customer1.id,
+      vehicleId: vehicleCompact.id,
+      driverProfileId: driverProfile3.id,
+      serviceType: ServiceType.WITHOUT_DRIVER,
+      startCityId: cityId("colombo"),
+      endCityId: cityId("colombo"),
+      startTime: b6Start,
+      endTime: b6End,
+      blockedUntil: addHours(b6End, 2),
+      billableDays: 1,
+      billableHours: 0,
+      appliedDailyRate: "30.00",
+      appliedHourlyRate: "3.50",
+      rateSource: "GLOBAL",
+      totalPrice: "30.00",
+      currency: "USD",
+      status: BookingStatus.CANCELLED,
+      cancelledAt: pastDays(6),
+      cancelledBy: Role.CUSTOMER,
+      cancelReason: "Change of plans",
+    },
+  });
+
   await prisma.$executeRaw`CREATE SEQUENCE IF NOT EXISTS booking_number_seq START WITH 1 INCREMENT BY 1`;
-  const existingBookingCount = await prisma.booking.count();
-  if (existingBookingCount === 0 && createdVehicles[0] && createdVehicles[1]) {
-    const colomboId = cityMap.get("colombo")!;
-    const kandyId = cityMap.get("kandy")!;
-    const galleId = cityMap.get("galle")!;
+  await prisma.$executeRaw`SELECT setval('booking_number_seq', 6, true)`;
 
-    const now = new Date();
-    const pastStart = addDays(now, -5);
-    const pastEnd = addDays(now, -3);
-    const futureStart = addDays(now, 3);
-    const futureEnd = addDays(now, 5);
-
-    await prisma.booking.create({
-      data: {
-        bookingNumber: "BK-2026-000001",
-        customerId: customer.id,
-        vehicleId: createdVehicles[0].id,
-        driverProfileId: createdVehicles[0].driverProfileId,
-        serviceType: "WITH_DRIVER",
-        startCityId: colomboId,
-        endCityId: kandyId,
-        startTime: pastStart,
-        endTime: pastEnd,
-        blockedUntil: addHours(pastEnd, 2),
-        billableDays: 2,
-        billableHours: 0,
-        appliedDailyRate: "25500.00",
-        appliedHourlyRate: "3200.00",
-        rateSource: "DRIVER",
-        totalPrice: "51000.00",
-        currency: "LKR",
-        commissionRate: "0.0000",
-        commissionAmount: "0.00",
-        status: "COMPLETED",
-        paymentStatus: "PAID",
-        startedAt: pastStart,
-        completedAt: pastEnd,
-      },
-    });
-
-    await prisma.booking.create({
-      data: {
-        bookingNumber: "BK-2026-000002",
-        customerId: customer.id,
-        vehicleId: createdVehicles[1].id,
-        driverProfileId: createdVehicles[1].driverProfileId,
-        serviceType: "WITHOUT_DRIVER",
-        startCityId: colomboId,
-        endCityId: galleId,
-        startTime: futureStart,
-        endTime: futureEnd,
-        blockedUntil: addHours(futureEnd, 2),
-        billableDays: 2,
-        billableHours: 0,
-        appliedDailyRate: "12000.00",
-        appliedHourlyRate: "1500.00",
-        rateSource: "GLOBAL",
-        totalPrice: "24000.00",
-        currency: "LKR",
-        commissionRate: "0.0000",
-        commissionAmount: "0.00",
-        status: "CONFIRMED",
-        paymentStatus: "UNPAID",
-        customerNote: "Picking up around 9 AM near Galle Face.",
-      },
-    });
-
-    await prisma.$executeRaw`SELECT setval('booking_number_seq', 2, true)`;
-  }
-
-  console.log("Seed completed successfully!");
-  console.log(`Admin login: ${adminEmail} / ${adminPassword}`);
-  console.log("Customer demo: nimali@example.lk / Customer123!");
-  console.log("Driver demo: kamal@rideflow.lk / Driver123!");
+  console.log("Seeding completed successfully!");
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    console.error("Error while seeding database:", e);
     process.exit(1);
   })
   .finally(async () => {

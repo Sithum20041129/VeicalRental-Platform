@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, MailWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -242,8 +243,7 @@ export function AccountClient({
                 <label className="mb-1 block text-sm font-semibold text-ink">
                   Current password
                 </label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   required
@@ -253,8 +253,7 @@ export function AccountClient({
                 <label className="mb-1 block text-sm font-semibold text-ink">
                   New password (min 8 chars)
                 </label>
-                <Input
-                  type="password"
+                <PasswordInput
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   minLength={8}
