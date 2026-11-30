@@ -107,11 +107,10 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
             >
               <Link
                 href="/vehicles"
-                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${
-                  pathname.startsWith("/vehicles")
-                    ? "font-medium text-ink"
-                    : "font-normal text-ink-secondary hover:text-ink"
-                }`}
+                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${pathname.startsWith("/vehicles")
+                  ? "font-medium text-ink"
+                  : "font-normal text-ink-secondary hover:text-ink"
+                  }`}
               >
                 Vehicles
               </Link>
@@ -123,17 +122,15 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
                   onClick={() => setServicesOpen((v) => !v)}
                   aria-expanded={servicesOpen}
                   aria-haspopup="menu"
-                  className={`inline-flex items-center gap-1 whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${
-                    isServicesActive
-                      ? "font-medium text-ink"
-                      : "font-normal text-ink-secondary hover:text-ink"
-                  }`}
+                  className={`inline-flex items-center gap-1 whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${isServicesActive
+                    ? "font-medium text-ink"
+                    : "font-normal text-ink-secondary hover:text-ink"
+                    }`}
                 >
                   <span>Services</span>
                   <ChevronDown
-                    className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-150 ease-smooth ${
-                      servicesOpen ? "rotate-180" : ""
-                    }`}
+                    className={`h-3.5 w-3.5 text-ink-muted transition-transform duration-150 ease-smooth ${servicesOpen ? "rotate-180" : ""
+                      }`}
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
@@ -164,33 +161,30 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
 
               <Link
                 href="/how-it-works"
-                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${
-                  pathname.startsWith("/how-it-works")
-                    ? "font-medium text-ink"
-                    : "font-normal text-ink-secondary hover:text-ink"
-                }`}
+                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${pathname.startsWith("/how-it-works")
+                  ? "font-medium text-ink"
+                  : "font-normal text-ink-secondary hover:text-ink"
+                  }`}
               >
                 How it works
               </Link>
 
               <Link
                 href="/contact"
-                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${
-                  pathname.startsWith("/contact")
-                    ? "font-medium text-ink"
-                    : "font-normal text-ink-secondary hover:text-ink"
-                }`}
+                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${pathname.startsWith("/contact")
+                  ? "font-medium text-ink"
+                  : "font-normal text-ink-secondary hover:text-ink"
+                  }`}
               >
                 Contact us
               </Link>
 
               <Link
                 href="/faq"
-                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${
-                  pathname.startsWith("/faq")
-                    ? "font-medium text-ink"
-                    : "font-normal text-ink-secondary hover:text-ink"
-                }`}
+                className={`whitespace-nowrap text-sm transition-colors duration-150 ease-smooth ${pathname.startsWith("/faq")
+                  ? "font-medium text-ink"
+                  : "font-normal text-ink-secondary hover:text-ink"
+                  }`}
               >
                 FAQ
               </Link>
@@ -411,20 +405,18 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
         >
           <Link
             href="/vehicles"
-            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-              pathname.startsWith("/vehicles") ? "text-primary" : "text-ink-secondary"
-            }`}
+            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${pathname.startsWith("/vehicles") ? "text-primary" : "text-ink-secondary"
+              }`}
           >
             <Compass className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Browse</span>
           </Link>
           <Link
             href="/account/bookings"
-            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-              pathname.startsWith("/account/bookings")
-                ? "text-primary"
-                : "text-ink-secondary"
-            }`}
+            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${pathname.startsWith("/account/bookings")
+              ? "text-primary"
+              : "text-ink-secondary"
+              }`}
           >
             <CalendarCheck className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Bookings</span>
@@ -432,11 +424,10 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
           {(user.role === "DRIVER" || user.role === "ADMIN") && (
             <Link
               href={user.role === "ADMIN" ? "/admin" : "/driver"}
-              className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-                pathname.startsWith("/driver") || pathname.startsWith("/admin")
-                  ? "text-primary"
-                  : "text-ink-secondary"
-              }`}
+              className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${pathname.startsWith("/driver") || pathname.startsWith("/admin")
+                ? "text-primary"
+                : "text-ink-secondary"
+                }`}
             >
               {user.role === "ADMIN" ? (
                 <ShieldCheck className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
@@ -448,9 +439,8 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
           )}
           <Link
             href="/account"
-            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${
-              pathname === "/account" ? "text-primary" : "text-ink-secondary"
-            }`}
+            className={`flex flex-col items-center gap-1 px-3 py-1 text-xs font-medium ${pathname === "/account" ? "text-primary" : "text-ink-secondary"
+              }`}
           >
             <User className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
             <span>Account</span>
