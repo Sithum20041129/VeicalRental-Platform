@@ -11,6 +11,7 @@ import {
   adminCancelBookingSchema,
   settingsUpdateSchema,
   citySchema,
+  siteServiceSchema,
 } from "@/validation/admin";
 import { requireRole, AuthError } from "@/server/auth/requireRole";
 import {
@@ -24,6 +25,7 @@ import {
   BookingRuleError,
 } from "@/server/services/booking";
 import { updateSettings } from "@/server/services/settings";
+import { getSiteServices, saveSiteServices } from "@/server/services/site-services";
 import { recordAuditLog } from "@/server/services/audit";
 import { sendTransactionalEmail, renderEmailHtml } from "@/server/services/email";
 
@@ -582,5 +584,80 @@ export async function upsertCityAction(
       return { ok: false, code: err.code, message: err.message };
     }
     return { ok: false, code: "ERROR", message: "Could not save city." };
+  }
+}
+
+export async function upsertSiteServiceAction(
+  id: string | null,
+  raw: unknown
+): Promise<Result> {
+  try {
+    const admin = await requireRole("ADMIN");
+    const parsed = siteServiceSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: parsed.error.issues[0]?.message ?? "Please check the service details.",
+      };
+    }
+
+    const current = await getSiteServices(prisma);
+    const serviceId = id ?? `${slugifyPart(parsed.data.title)}-${Date.now().toString(36)}`;
+    const next = id
+      ? current.map((s) => (s.id === id ? { ...s, ...parsed.data } : s))
+      : [...current, { id: serviceId, ...parsed.data }];
+
+    await saveSiteServices(prisma, next);
+    await recordAuditLog(prisma, {
+      actorId: admin.id,
+      action: id ? "SERVICE_UPDATED" : "SERVICE_CREATED",
+      entityType: "SiteService",
+      entityId: serviceId,
+      meta: parsed.data,
+    });
+
+    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/admin/services");
+    return { ok: true, data: undefined };
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    return { ok: false, code: "ERROR", message: "Could not save service." };
+  }
+}
+
+export async function deleteSiteServiceAction(id: string): Promise<Result> {
+  try {
+    const admin = await requireRole("ADMIN");
+    const current = await getSiteServices(prisma);
+    const next = current.filter((s) => s.id !== id);
+    if (next.length === 0) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "At least one service must remain active.",
+      };
+    }
+
+    await saveSiteServices(prisma, next);
+    await recordAuditLog(prisma, {
+      actorId: admin.id,
+      action: "SERVICE_DELETED",
+      entityType: "SiteService",
+      entityId: id,
+    });
+
+    revalidatePath("/", "layout");
+    revalidatePath("/");
+    revalidatePath("/admin/services");
+    return { ok: true, data: undefined };
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    return { ok: false, code: "ERROR", message: "Could not delete service." };
   }
 }

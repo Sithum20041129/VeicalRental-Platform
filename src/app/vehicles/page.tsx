@@ -143,30 +143,33 @@ export default async function VehiclesCatalogPage({
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-6">
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
+        <h1 className="text-3xl font-medium tracking-[-0.015em] text-ink">
           Available vehicles
         </h1>
-        <p className="mt-1 text-slate-600">
-          Showing <strong>{catalog.total}</strong> verified vehicle
-          {catalog.total === 1 ? "" : "s"}
+        <p className="mt-1 text-sm text-ink-secondary">
+          Showing{" "}
+          <span className="font-mono font-medium tabular-nums text-ink">
+            {catalog.total}
+          </span>{" "}
+          verified vehicle{catalog.total === 1 ? "" : "s"}
         </p>
       </div>
 
       {chips.length > 0 && (
-        <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="mb-6 flex flex-wrap items-center gap-2">
           {chips.map((chip) => (
             <Link
               key={chip.key}
               href={removeChipHref(chip.key)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-primary hover:bg-blue-100"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-150 ease-smooth hover:bg-raised"
             >
               <span>{chip.label}</span>
-              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              <X className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
             </Link>
           ))}
           <Link
             href="/vehicles"
-            className="text-xs font-semibold text-slate-600 underline hover:text-ink"
+            className="px-2 py-1 text-xs font-medium text-ink-secondary underline hover:text-ink"
           >
             Clear filters
           </Link>

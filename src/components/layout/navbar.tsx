@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/server/actions/auth";
+import {
+  DEFAULT_SITE_SERVICES,
+  type SiteService,
+} from "@/server/services/site-services";
 import type { Role } from "@prisma/client";
 
 export interface NavbarUser {
@@ -26,13 +30,13 @@ export interface NavbarUser {
   role: Role;
 }
 
-const SERVICE_LINKS = [
-  { href: "/with-driver", label: "With a driver", desc: "Chauffeur-driven trips" },
-  { href: "/self-drive", label: "Self-drive", desc: "Drive on your own schedule" },
-  { href: "/become-a-driver", label: "Become a driver", desc: "List your vehicle" },
-];
-
-export function Navbar({ user }: { user: NavbarUser | null }) {
+export function Navbar({
+  user,
+  services = DEFAULT_SITE_SERVICES,
+}: {
+  user: NavbarUser | null;
+  services?: SiteService[];
+}) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
@@ -81,10 +85,9 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
     router.refresh();
   }
 
-  const isServicesActive =
-    pathname.startsWith("/with-driver") ||
-    pathname.startsWith("/self-drive") ||
-    pathname.startsWith("/become-a-driver");
+  const isServicesActive = services.some((item) =>
+    pathname.startsWith(item.href.split("?")[0])
+  );
 
   return (
     <>
@@ -141,18 +144,20 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
                     role="menu"
                     className="absolute left-0 top-full mt-2 w-56 rounded-xl border border-border bg-card p-1.5 shadow-[0_8px_24px_rgba(31,27,22,0.08)]"
                   >
-                    {SERVICE_LINKS.map((item) => (
+                    {services.map((item) => (
                       <Link
-                        key={item.href}
+                        key={item.id}
                         href={item.href}
                         role="menuitem"
                         onClick={() => setServicesOpen(false)}
                         className="block rounded-lg px-3 py-2 transition-colors duration-150 ease-smooth hover:bg-raised"
                       >
                         <div className="text-sm font-medium text-ink">
-                          {item.label}
+                          {item.title}
                         </div>
-                        <div className="text-xs text-ink-muted">{item.desc}</div>
+                        <div className="text-xs text-ink-muted">
+                          {item.description}
+                        </div>
                       </Link>
                     ))}
                   </div>
@@ -310,14 +315,14 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               <div className="px-3 pt-2 pb-1 text-xs font-medium text-ink-muted">
                 Services
               </div>
-              {SERVICE_LINKS.map((item) => (
+              {services.map((item) => (
                 <Link
-                  key={item.href}
+                  key={item.id}
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className="rounded-lg px-5 py-2 text-sm text-ink transition-colors duration-150 ease-smooth hover:bg-raised"
                 >
-                  {item.label}
+                  {item.title}
                 </Link>
               ))}
 

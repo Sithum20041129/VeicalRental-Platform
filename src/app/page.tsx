@@ -11,7 +11,9 @@ import {
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { searchVehicles } from "@/server/services/catalog";
+import { getSiteServices, DEFAULT_SITE_SERVICES } from "@/server/services/site-services";
 import { VehicleCard } from "@/components/vehicle/vehicle-card";
+import { ServicesCta } from "@/components/home/services-cta";
 import { Button } from "@/components/ui/button";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
 import type { VehicleType } from "@prisma/client";
@@ -30,9 +32,10 @@ const VEHICLE_TYPES: Array<{ type: VehicleType; blurb: string }> = [
 export default async function HomePage() {
   let featured = [] as Awaited<ReturnType<typeof searchVehicles>>["items"];
   let cities: Array<{ id: string; name: string; slug: string }> = [];
+  let activeServices = DEFAULT_SITE_SERVICES;
 
   try {
-    const [catalog, activeCities] = await Promise.all([
+    const [catalog, activeCities, allServices] = await Promise.all([
       searchVehicles(prisma, { sort: "recommended", page: 1, pageSize: 6 }),
       prisma.city.findMany({
         where: { isActive: true },
@@ -40,9 +43,11 @@ export default async function HomePage() {
         take: 8,
         select: { id: true, name: true, slug: true },
       }),
+      getSiteServices(prisma),
     ]);
     featured = catalog.items;
     cities = activeCities;
+    activeServices = allServices.filter((s) => s.isActive);
   } catch {
     // Graceful render even before DB is seeded
   }
@@ -59,26 +64,29 @@ export default async function HomePage() {
   };
 
   return (
-    <div>
+    <div className="relative">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden border-b border-border bg-surface">
+      {/* Fixed Hero Background */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/hero-fleet.jpg"
           alt=""
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          className="h-full w-full object-cover object-center"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-surface/95 via-surface/80 to-surface/40"
-        />
-        <div className="relative z-10 mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
+        <div className="absolute inset-0 bg-gradient-to-b from-surface/90 via-surface/75 to-surface/35" />
+      </div>
+
+      {/* Hero Section */}
+      <section className="relative z-10 border-b border-border">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-24">
           <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
             {/* Left: Headline & Primary Actions */}
             <div className="lg:col-span-7">
@@ -90,19 +98,7 @@ export default async function HomePage() {
                 your dates with instant confirmation.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Button asChild variant="cta" size="lg">
-                  <Link href="/vehicles?serviceType=WITH_DRIVER">
-                    Browse with a driver
-                    <ArrowRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="lg">
-                  <Link href="/vehicles?serviceType=WITHOUT_DRIVER">
-                    Self-drive rentals
-                  </Link>
-                </Button>
-              </div>
+              <ServicesCta services={activeServices} />
 
               {/* Vehicle Type Strip */}
               <div className="mt-12 border-t border-border pt-6">
@@ -196,7 +192,8 @@ export default async function HomePage() {
       </section>
 
       {/* Featured Vehicles */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+      <section className="relative z-10 bg-surface">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-2xl font-medium tracking-[-0.015em] text-ink sm:text-3xl">
@@ -225,10 +222,11 @@ export default async function HomePage() {
             Vehicles are being prepared. Check back shortly.
           </div>
         )}
+        </div>
       </section>
 
       {/* How It Works */}
-      <section className="border-y border-border bg-card py-16 lg:py-20">
+      <section className="relative z-10 border-y border-border bg-card py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-xl">
             <h2 className="text-2xl font-medium tracking-[-0.015em] text-ink sm:text-3xl">
@@ -275,7 +273,8 @@ export default async function HomePage() {
       </section>
 
       {/* Trust & Destinations */}
-      <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
+      <section className="relative z-10 bg-surface">
+        <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-2 lg:items-center">
           <div className="space-y-5">
             <h2 className="text-2xl font-medium tracking-[-0.015em] text-ink sm:text-3xl">
@@ -361,6 +360,7 @@ export default async function HomePage() {
               ))}
             </div>
           </div>
+        </div>
         </div>
       </section>
     </div>

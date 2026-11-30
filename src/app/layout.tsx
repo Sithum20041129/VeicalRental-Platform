@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { env } from "@/lib/env";
+import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/server/auth/requireRole";
+import { getSiteServices } from "@/server/services/site-services";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ToastProvider } from "@/components/ui/toast";
@@ -41,13 +43,18 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const user = await getCurrentUser();
+  const [user, allServices] = await Promise.all([
+    getCurrentUser(),
+    getSiteServices(prisma),
+  ]);
+  const activeServices = allServices.filter((s) => s.isActive);
 
   return (
     <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen flex flex-col font-sans">
         <ToastProvider>
           <Navbar
+            services={activeServices}
             user={
               user
                 ? {

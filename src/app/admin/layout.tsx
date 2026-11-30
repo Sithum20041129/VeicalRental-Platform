@@ -5,6 +5,7 @@ import {
   Car,
   ClipboardList,
   DollarSign,
+  Layers,
   LayoutDashboard,
   MapPin,
   Settings,
@@ -38,6 +39,7 @@ export default async function AdminLayout({
     },
     { href: "/admin/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/admin/cities", label: "Cities", icon: MapPin },
+    { href: "/admin/services", label: "Services", icon: Layers },
     { href: "/admin/settings", label: "Settings", icon: Settings },
     { href: "/admin/audit-log", label: "Audit Log", icon: ClipboardList },
   ];

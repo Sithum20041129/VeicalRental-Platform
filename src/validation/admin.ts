@@ -65,3 +65,17 @@ export const citySchema = z.object({
   region: z.string().trim().max(60).optional(),
   isActive: z.boolean().default(true),
 });
+
+export const siteServiceSchema = z.object({
+  title: z.string().trim().min(2, "Title is required").max(40),
+  description: z.string().trim().min(2, "Description is required").max(120),
+  href: z
+    .string()
+    .trim()
+    .min(1, "Link path is required")
+    .max(120)
+    .refine((val) => val.startsWith("/"), {
+      message: "Link path must start with /",
+    }),
+  isActive: z.boolean().default(true),
+});
