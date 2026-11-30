@@ -11,34 +11,44 @@ const config: Config = {
     extend: {
       colors: {
         primary: {
-          DEFAULT: "#1E40AF",
-          hover: "#1E3A8A",
+          DEFAULT: "#0F5C5C",
+          hover: "#0B4646",
           foreground: "#FFFFFF",
         },
         cta: {
-          DEFAULT: "#059669",
-          hover: "#047857",
+          DEFAULT: "#0F5C5C",
+          hover: "#0B4646",
           foreground: "#FFFFFF",
         },
         warning: {
-          DEFAULT: "#D97706",
-          bg: "#FFFBEB",
-          border: "#FCD34D",
+          DEFAULT: "#B45309",
+          bg: "#FEF8EC",
+          border: "#E9D2A6",
         },
         danger: {
           DEFAULT: "#DC2626",
           bg: "#FEF2F2",
         },
-        surface: "#F8FAFC",
-        ink: "#0F172A",
-        border: "#E2E8F0",
+        surface: "#F7F4EE",
+        card: "#FDFBF7",
+        raised: "#EFE9DF",
+        ink: {
+          DEFAULT: "#1F1B16",
+          secondary: "#5E554A",
+          muted: "#7B7266",
+        },
+        border: "#E5DFD4",
       },
       fontFamily: {
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
-        heading: ["var(--font-jakarta)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        heading: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       borderRadius: {
-        card: "14px",
+        card: "16px",
+      },
+      transitionTimingFunction: {
+        smooth: "cubic-bezier(0.22, 1, 0.36, 1)",
       },
     },
   },

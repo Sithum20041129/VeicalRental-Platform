@@ -4,6 +4,7 @@ import { getSettings, type DbClient } from "./settings";
 import { resolveEffectivePrice } from "./pricing";
 
 export interface CatalogFilters {
+  q?: string;
   vehicleType?: VehicleType;
   serviceType?: ServiceType;
   cityId?: string;
@@ -70,6 +71,19 @@ export async function searchVehicles(
       ? { offeredService: { in: [filters.serviceType, "BOTH"] } }
       : {}),
     ...(filters.seats ? { seats: { gte: filters.seats } } : {}),
+    ...(filters.q
+      ? {
+          OR: [
+            { make: { contains: filters.q, mode: "insensitive" } },
+            { model: { contains: filters.q, mode: "insensitive" } },
+            {
+              driverProfile: {
+                homeCity: { name: { contains: filters.q, mode: "insensitive" } },
+              },
+            },
+          ],
+        }
+      : {}),
   };
 
   if (

@@ -22,6 +22,7 @@ export const cancelBookingSchema = z.object({
 });
 
 export const catalogFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
   vehicleType: z.nativeEnum(VehicleType).optional(),
   serviceType: z.nativeEnum(ServiceType).optional(),
   cityId: z.string().optional(),

@@ -17,69 +17,67 @@ export function VehicleCard({
   return (
     <Link
       href={href}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgba(31,27,22,0.05)] transition-[border-color,box-shadow] duration-150 ease-smooth hover:border-ink/20 hover:shadow-[0_8px_24px_rgba(31,27,22,0.06)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+      <div className="relative aspect-[16/10] w-full overflow-hidden bg-raised">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={vehicle.coverPhoto}
           alt={`${vehicle.year} ${vehicle.make} ${vehicle.model} in ${vehicle.homeCityName}`}
-          className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          className="h-full w-full object-cover"
         />
         <div className="absolute left-3 top-3">
-          <Badge tone="blue">{formatVehicleType(vehicle.vehicleType)}</Badge>
+          <Badge tone="neutral">{formatVehicleType(vehicle.vehicleType)}</Badge>
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="font-heading text-lg font-bold text-ink group-hover:text-primary">
-            {vehicle.year} {vehicle.make} {vehicle.model}
-          </h3>
-        </div>
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-lg font-medium text-ink transition-colors duration-150 ease-smooth group-hover:text-primary">
+          {vehicle.year} {vehicle.make} {vehicle.model}
+        </h3>
 
-        <p className="mt-1 flex items-center gap-1.5 text-sm text-slate-600">
-          <MapPin className="h-4 w-4 text-slate-400" aria-hidden="true" />
+        <p className="mt-1 flex items-center gap-2 text-sm text-ink-secondary">
+          <MapPin className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
           <span>{vehicle.homeCityName}</span>
           {vehicle.operatingCityNames.length > 1 && (
-            <span className="text-xs text-slate-400">
+            <span className="font-mono text-xs text-ink-muted">
               +{vehicle.operatingCityNames.length - 1} cities
             </span>
           )}
         </p>
 
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-600">
-          <span className="inline-flex items-center gap-1">
-            <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            {vehicle.seats} seats
+        <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-ink-secondary">
+          <span className="inline-flex items-center gap-1.5">
+            <Users className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+            <span className="tabular-nums">{vehicle.seats} seats</span>
           </span>
-          <span className="inline-flex items-center gap-1">
-            <Fuel className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-            {vehicle.kmPerLiter} km/L
+          <span className="inline-flex items-center gap-1.5">
+            <Fuel className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+            <span className="tabular-nums">{vehicle.kmPerLiter} km/L</span>
           </span>
           <span>{vehicle.transmission}</span>
         </div>
 
-        <div className="mt-4 flex-1 border-t border-border pt-3 space-y-1.5">
+        <div className="mt-4 flex-1 space-y-2 border-t border-border pt-3">
           {vehicle.withDriverDailyRate !== null && (
             <div className="flex items-center justify-between text-sm">
-              <span className="inline-flex items-center gap-1 text-slate-600">
-                <UserCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                With Driver
+              <span className="inline-flex items-center gap-2 text-ink-secondary">
+                <UserCheck className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+                With driver
               </span>
-              <span className="font-bold text-ink">
-                From {formatCurrency(vehicle.withDriverDailyRate, vehicle.currency)}/day
+              <span className="font-mono text-sm font-medium tabular-nums text-ink">
+                {formatCurrency(vehicle.withDriverDailyRate, vehicle.currency)}/day
               </span>
             </div>
           )}
           {vehicle.selfDriveDailyRate !== null && (
             <div className="flex items-center justify-between text-sm">
-              <span className="inline-flex items-center gap-1 text-slate-600">
-                <KeyRound className="h-3.5 w-3.5 text-cta" aria-hidden="true" />
-                Self-Drive
+              <span className="inline-flex items-center gap-2 text-ink-secondary">
+                <KeyRound className="h-4 w-4 text-ink-muted" strokeWidth={1.5} aria-hidden="true" />
+                Self-drive
               </span>
-              <span className="font-bold text-ink">
-                From {formatCurrency(vehicle.selfDriveDailyRate, vehicle.currency)}/day
+              <span className="font-mono text-sm font-medium tabular-nums text-ink">
+                {formatCurrency(vehicle.selfDriveDailyRate, vehicle.currency)}/day
               </span>
             </div>
           )}

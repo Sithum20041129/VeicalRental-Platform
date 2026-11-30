@@ -9,15 +9,15 @@
   }
 
   body {
-    background-color: #f8fafc;
-    color: #0f172a;
-    line-height: 1.6;
+    background-color: #f7f4ee;
+    color: #1f1b16;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
 
   h1, h2, h3, h4 {
-    font-family: var(--font-jakarta), system-ui, sans-serif;
-    letter-spacing: -0.015em;
+    font-family: var(--font-sans), system-ui, sans-serif;
+    font-weight: 500;
   }
 
   @media (prefers-reduced-motion: reduce) {

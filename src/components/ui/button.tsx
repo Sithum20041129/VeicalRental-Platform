@@ -4,23 +4,22 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 min-h-[44px]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-smooth active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-white hover:bg-primary-hover shadow-sm",
-        cta: "bg-cta text-white hover:bg-cta-hover shadow-sm",
+        primary: "bg-ink text-card hover:bg-ink/90",
+        cta: "bg-primary text-primary-foreground hover:bg-primary-hover",
         outline:
-          "border border-border bg-white text-ink hover:bg-slate-50 shadow-sm",
-        ghost: "text-ink hover:bg-slate-100",
-        danger: "bg-danger text-white hover:bg-red-700 shadow-sm",
-        amber:
-          "bg-amber-600 text-white hover:bg-amber-700 shadow-sm",
+          "border border-border bg-card text-ink hover:bg-raised",
+        ghost: "text-ink-secondary hover:bg-raised hover:text-ink",
+        danger: "bg-danger text-white hover:bg-red-700",
+        amber: "bg-warning text-white hover:bg-amber-800",
       },
       size: {
-        default: "px-5 py-2.5",
-        sm: "min-h-[38px] px-3.5 py-1.5 text-xs",
-        lg: "min-h-[52px] px-6 py-3 text-base",
+        default: "h-11 px-5",
+        sm: "h-9 px-4 text-xs",
+        lg: "h-12 px-6 text-base",
         icon: "h-11 w-11",
       },
     },
@@ -33,7 +32,7 @@ const buttonVariants = cva(
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

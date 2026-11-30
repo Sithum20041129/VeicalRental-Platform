@@ -72,6 +72,7 @@ export default async function VehiclesCatalogPage({
   }
 
   const catalog = await searchVehicles(prisma, {
+    q: filters.q,
     vehicleType: filters.vehicleType,
     serviceType: filters.serviceType,
     cityId: filters.cityId,
@@ -87,6 +88,9 @@ export default async function VehiclesCatalogPage({
 
   // Build active filter chips (CAT-07 / §8.4)
   const chips: Array<{ key: string; label: string }> = [];
+  if (filters.q) {
+    chips.push({ key: "q", label: `Search: ${filters.q}` });
+  }
   if (filters.serviceType) {
     chips.push({
       key: "serviceType",
