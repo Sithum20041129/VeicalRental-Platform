@@ -11,15 +11,6 @@ export default async function AdminSettingsPage() {
 
   return (
     <div className="space-y-6 max-w-4xl">
-      <div>
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
-          Platform Settings
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Configure turnaround buffers, lead times, cancellation windows, and
-          currency.
-        </p>
-      </div>
       <AdminSettingsClient initial={settings} />
     </div>
   );

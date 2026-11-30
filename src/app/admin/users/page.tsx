@@ -25,14 +25,6 @@ export default async function AdminUsersPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
-          Users &amp; Driver Promotion
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Look up registered users by email and promote them to Driver status.
-        </p>
-      </div>
       <UserLookupClient initialUsers={recentUsers} />
     </div>
   );

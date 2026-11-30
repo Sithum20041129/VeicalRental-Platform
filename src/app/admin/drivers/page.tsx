@@ -51,12 +51,12 @@ export default async function AdminDriversPage({
       const statusLabel = d.isRemoved
         ? "Removed"
         : !d.isProfileComplete
-        ? "Setup incomplete"
-        : !v?.isListed
-        ? "Hidden"
-        : onTripNow
-        ? "On trip"
-        : "Available now";
+          ? "Setup incomplete"
+          : !v?.isListed
+            ? "Hidden"
+            : onTripNow
+              ? "On trip"
+              : "Available now";
       const completedTrips = d.bookings.filter(
         (b) => b.status === "COMPLETED"
       ).length;
@@ -64,11 +64,9 @@ export default async function AdminDriversPage({
     })
     .filter(({ driver, vehicle, statusLabel }) => {
       if (q) {
-        const hay = `${driver.displayName ?? ""} ${driver.user.name} ${
-          driver.user.email
-        } ${vehicle?.licensePlate ?? ""} ${vehicle?.make ?? ""} ${
-          vehicle?.model ?? ""
-        }`.toLowerCase();
+        const hay = `${driver.displayName ?? ""} ${driver.user.name} ${driver.user.email
+          } ${vehicle?.licensePlate ?? ""} ${vehicle?.make ?? ""} ${vehicle?.model ?? ""
+          }`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       if (sp.vehicleType && vehicle?.vehicleType !== sp.vehicleType) {
@@ -85,15 +83,6 @@ export default async function AdminDriversPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
-          Driver Directory
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          {enriched.length} driver(s) shown
-        </p>
-      </div>
-
       <form className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-white p-4 sm:grid-cols-5">
         <Input
           name="q"
@@ -152,10 +141,10 @@ export default async function AdminDriversPage({
                     statusLabel === "Available now"
                       ? "green"
                       : statusLabel === "Removed"
-                      ? "red"
-                      : statusLabel === "On trip"
-                      ? "blue"
-                      : "amber"
+                        ? "red"
+                        : statusLabel === "On trip"
+                          ? "blue"
+                          : "amber"
                   }
                 >
                   {statusLabel}

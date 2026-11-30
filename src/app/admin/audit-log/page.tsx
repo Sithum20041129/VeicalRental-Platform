@@ -14,16 +14,6 @@ export default async function AdminAuditLogPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
-          Audit Log
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Immutable log of role promotions, driver removals, pricing changes,
-          and admin cancellations.
-        </p>
-      </div>
-
       <Card>
         <CardHeader>
           <CardTitle>Recent Events ({logs.length})</CardTitle>

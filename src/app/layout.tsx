@@ -48,6 +48,10 @@ export default async function RootLayout({
     getSiteServices(prisma),
   ]);
   const activeServices = allServices.filter((s) => s.isActive);
+  const pendingPricingCount =
+    user?.role === "ADMIN"
+      ? await prisma.pricingRequest.count({ where: { status: "PENDING" } })
+      : 0;
 
   return (
     <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
@@ -55,6 +59,7 @@ export default async function RootLayout({
         <ToastProvider>
           <Navbar
             services={activeServices}
+            pendingPricingCount={pendingPricingCount}
             user={
               user
                 ? {

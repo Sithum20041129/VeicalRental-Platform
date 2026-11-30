@@ -66,16 +66,6 @@ export default async function AdminPricingPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-heading text-3xl font-extrabold text-ink">
-          Pricing Management
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage standard company rates, driver-specific overrides, and pricing
-          requests.
-        </p>
-      </div>
-
       <AdminPricingClient
         initialTab={initialTab}
         currency={settings.currency}
