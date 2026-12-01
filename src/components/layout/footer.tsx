@@ -3,22 +3,28 @@ import { Car } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="relative z-10 border-t border-border bg-card pb-20 md:pb-8 no-print">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <footer className="relative z-10 mt-auto w-full border-t border-border bg-card pt-10 pb-20 md:pb-8 no-print">
+      <div className="w-full px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
-          <div>
-            <Link
-              href="/"
-              className="flex items-center gap-2.5 text-lg font-medium tracking-tight text-ink"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Car className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </span>
-              <span>RideFlow</span>
-            </Link>
-            <p className="mt-3 text-sm text-ink-secondary">
-              Vehicle rentals across Sri Lanka — drive yourself or travel with a
-              vetted chauffeur.
+          <div className="flex flex-col justify-between gap-4">
+            <div>
+              <Link
+                href="/"
+                className="flex items-center gap-2.5 text-lg font-medium tracking-tight text-ink"
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <Car className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+                </span>
+                <span>RideFlow</span>
+              </Link>
+              <p className="mt-3 text-sm text-ink-secondary">
+                Vehicle rentals across Sri Lanka — drive yourself or travel with a
+                vetted chauffeur.
+              </p>
+            </div>
+
+            <p className="text-xs text-ink-muted">
+              © {new Date().getFullYear()} RideFlow Sri Lanka. All rights reserved.
             </p>
           </div>
 
@@ -68,7 +74,7 @@ export function Footer() {
             </ul>
           </div>
 
-          <div>
+          <div className="md:justify-self-center md:text-center">
             <h4 className="text-sm font-medium text-ink">Company</h4>
             <ul className="mt-3 space-y-2 text-sm text-ink-secondary">
               <li>
@@ -106,7 +112,7 @@ export function Footer() {
             </ul>
           </div>
 
-          <div>
+          <div className="md:justify-self-end md:text-right">
             <h4 className="text-sm font-medium text-ink">Policies</h4>
             <ul className="mt-3 space-y-2 text-sm text-ink-secondary">
               <li>
@@ -135,11 +141,6 @@ export function Footer() {
               </li>
             </ul>
           </div>
-        </div>
-
-        <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between">
-          <p>© {new Date().getFullYear()} RideFlow Sri Lanka. All rights reserved.</p>
-          <p className="font-mono">LKR · Asia/Colombo</p>
         </div>
       </div>
     </footer>

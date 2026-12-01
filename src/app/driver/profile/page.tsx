@@ -22,7 +22,7 @@ export default async function DriverProfilePage() {
   if (!profile || !profile.homeCityId) redirect("/driver/onboarding/1");
 
   return (
-    <div className="max-w-4xl">
+    <div className="mx-auto max-w-4xl">
       <EditDriverProfileForm
         cities={cities}
         initial={{
@@ -33,7 +33,6 @@ export default async function DriverProfilePage() {
           photoUrl: profile.photoUrl ?? "/images/drivers/driver-1.svg",
           homeCityId: profile.homeCityId,
           serviceCityIds: profile.serviceCities.map((sc) => sc.cityId),
-          offeredService: profile.vehicles[0]?.offeredService ?? "WITH_DRIVER",
         }}
       />
     </div>

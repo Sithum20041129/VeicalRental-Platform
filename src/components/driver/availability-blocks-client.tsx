@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -13,12 +14,13 @@ import {
 } from "@/server/actions/driver";
 
 export function AvailabilityBlocksClient({
-  vehicleId,
+  vehicles,
   blocks,
 }: {
-  vehicleId: string;
+  vehicles: Array<{ id: string; label: string }>;
   blocks: Array<{
     id: string;
+    vehicleLabel: string;
     startFormatted: string;
     endFormatted: string;
     reason: string | null;
@@ -26,6 +28,7 @@ export function AvailabilityBlocksClient({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const [vehicleId, setVehicleId] = React.useState(vehicles[0]?.id ?? "");
   const [startTime, setStartTime] = React.useState("");
   const [endTime, setEndTime] = React.useState("");
   const [reason, setReason] = React.useState("");
@@ -62,16 +65,31 @@ export function AvailabilityBlocksClient({
   }
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="mx-auto max-w-4xl space-y-6">
       <Card>
         <CardHeader>
           <CardTitle>Add Block-Out Dates (Maintenance / Leave)</CardTitle>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleAdd} className="space-y-4">
+            {vehicles.length > 1 && (
+              <div>
+                <label className="mb-1 block text-sm font-medium">Vehicle</label>
+                <Select
+                  value={vehicleId}
+                  onChange={(e) => setVehicleId(e.target.value)}
+                >
+                  {vehicles.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            )}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-sm font-semibold">From</label>
+                <label className="mb-1 block text-sm font-medium">From</label>
                 <Input
                   type="datetime-local"
                   value={startTime}
@@ -80,7 +98,7 @@ export function AvailabilityBlocksClient({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-semibold">To</label>
+                <label className="mb-1 block text-sm font-medium">To</label>
                 <Input
                   type="datetime-local"
                   value={endTime}
@@ -90,7 +108,7 @@ export function AvailabilityBlocksClient({
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-sm font-semibold">
+              <label className="mb-1 block text-sm font-medium">
                 Reason (optional)
               </label>
               <Input
@@ -112,7 +130,7 @@ export function AvailabilityBlocksClient({
         </CardHeader>
         <CardContent>
           {blocks.length === 0 ? (
-            <p className="text-sm text-slate-500">No block-out dates set.</p>
+            <p className="text-sm text-ink-muted">No block-out dates set.</p>
           ) : (
             <div className="divide-y divide-border">
               {blocks.map((b) => (
@@ -121,12 +139,13 @@ export function AvailabilityBlocksClient({
                   className="flex items-center justify-between gap-4 py-3"
                 >
                   <div>
-                    <p className="text-sm font-semibold text-ink">
+                    <p className="text-sm font-medium text-ink">
                       {b.startFormatted} → {b.endFormatted}
                     </p>
-                    {b.reason && (
-                      <p className="text-xs text-slate-500">{b.reason}</p>
-                    )}
+                    <p className="mt-0.5 font-mono text-xs text-ink-muted">
+                      {b.vehicleLabel}
+                      {b.reason ? ` · ${b.reason}` : ""}
+                    </p>
                   </div>
                   <Button
                     type="button"
@@ -135,7 +154,7 @@ export function AvailabilityBlocksClient({
                     onClick={() => handleRemove(b.id)}
                     aria-label="Remove block-out"
                   >
-                    <Trash2 className="h-4 w-4 text-danger" />
+                    <Trash2 className="h-4 w-4 text-danger" strokeWidth={1.5} />
                   </Button>
                 </div>
               ))}

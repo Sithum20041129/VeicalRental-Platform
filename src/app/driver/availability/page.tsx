@@ -11,14 +11,21 @@ export default async function DriverAvailabilityPage() {
   const user = await requirePageRole(["DRIVER", "ADMIN"], "/driver/availability");
   const profile = await prisma.driverProfile.findUnique({
     where: { userId: user.id },
-    include: { vehicles: true },
+    include: { vehicles: { orderBy: { createdAt: "asc" } } },
   });
-  const vehicle = profile?.vehicles[0];
-  if (!vehicle) redirect("/driver/onboarding/3");
+  if (!profile || profile.vehicles.length === 0) {
+    redirect("/driver/onboarding/3");
+  }
 
+  const vehicleIds = profile.vehicles.map((v) => v.id);
   const [blocks, settings] = await Promise.all([
     prisma.vehicleBlock.findMany({
-      where: { vehicleId: vehicle.id },
+      where: { vehicleId: { in: vehicleIds } },
+      include: {
+        vehicle: {
+          select: { year: true, make: true, model: true, licensePlate: true },
+        },
+      },
       orderBy: { startTime: "asc" },
     }),
     getSettings(prisma),
@@ -26,9 +33,13 @@ export default async function DriverAvailabilityPage() {
 
   return (
     <AvailabilityBlocksClient
-      vehicleId={vehicle.id}
+      vehicles={profile.vehicles.map((v) => ({
+        id: v.id,
+        label: `${v.year} ${v.make} ${v.model} · ${v.licensePlate}`,
+      }))}
       blocks={blocks.map((b) => ({
         id: b.id,
+        vehicleLabel: `${b.vehicle.year} ${b.vehicle.make} ${b.vehicle.model} · ${b.vehicle.licensePlate}`,
         startFormatted: formatBusinessDateTime(b.startTime, settings.timezone),
         endFormatted: formatBusinessDateTime(b.endTime, settings.timezone),
         reason: b.reason,

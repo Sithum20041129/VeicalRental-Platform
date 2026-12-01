@@ -2,10 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import type { OfferedService } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CityCombobox, type CityOption } from "@/components/ui/city-combobox";
 import { ImageUploader } from "@/components/ui/image-uploader";
@@ -25,7 +23,6 @@ export function EditDriverProfileForm({
     photoUrl: string;
     homeCityId: string;
     serviceCityIds: string[];
-    offeredService: OfferedService;
   };
 }) {
   const router = useRouter();
@@ -40,9 +37,6 @@ export function EditDriverProfileForm({
   const [homeCityId, setHomeCityId] = React.useState(initial.homeCityId);
   const [serviceCityIds, setServiceCityIds] = React.useState(
     initial.serviceCityIds
-  );
-  const [offeredService, setOfferedService] = React.useState<OfferedService>(
-    initial.offeredService
   );
   const [saving, setSaving] = React.useState(false);
 
@@ -64,7 +58,6 @@ export function EditDriverProfileForm({
       photoUrl,
       homeCityId,
       serviceCityIds: Array.from(new Set([homeCityId, ...serviceCityIds])),
-      offeredService,
     });
     setSaving(false);
     if (res.ok) {
@@ -132,35 +125,18 @@ export function EditDriverProfileForm({
             onChange={(urls) => setPhotoUrl(urls[0] ?? "")}
           />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-semibold">
-                Home city
-              </label>
-              <CityCombobox
-                cities={cities}
-                value={homeCityId}
-                onChange={(val) => {
-                  setHomeCityId(val);
-                  setServiceCityIds((prev) => Array.from(new Set([val, ...prev])));
-                }}
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-semibold">
-                Service offering
-              </label>
-              <Select
-                value={offeredService}
-                onChange={(e) =>
-                  setOfferedService(e.target.value as OfferedService)
-                }
-              >
-                <option value="WITH_DRIVER">Only with me driving</option>
-                <option value="WITHOUT_DRIVER">Only self-drive rental</option>
-                <option value="BOTH">Both (With Driver &amp; Self-Drive)</option>
-              </Select>
-            </div>
+          <div>
+            <label className="mb-1 block text-sm font-semibold">
+              Home city
+            </label>
+            <CityCombobox
+              cities={cities}
+              value={homeCityId}
+              onChange={(val) => {
+                setHomeCityId(val);
+                setServiceCityIds((prev) => Array.from(new Set([val, ...prev])));
+              }}
+            />
           </div>
 
           <div>

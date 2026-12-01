@@ -35,10 +35,7 @@ export interface NavbarUser {
 const DRIVER_NAV = [
   { href: "/driver", label: "Dashboard" },
   { href: "/driver/trips", label: "My Trips" },
-  { href: "/driver/vehicle", label: "Vehicle" },
-  { href: "/driver/profile", label: "Profile & Cities" },
   { href: "/driver/pricing", label: "Pricing" },
-  { href: "/driver/availability", label: "Block-outs" },
 ] as const;
 
 const ADMIN_NAV = [
@@ -58,10 +55,12 @@ export function Navbar({
   user,
   services = DEFAULT_SITE_SERVICES,
   pendingPricingCount = 0,
+  driverBadges = { trips: 0, pricing: 0 },
 }: {
   user: NavbarUser | null;
   services?: SiteService[];
   pendingPricingCount?: number;
+  driverBadges?: { trips: number; pricing: number };
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -133,22 +132,23 @@ export function Navbar({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-6 lg:gap-8">
-            <Link
-              href="/"
-              className="flex shrink-0 items-center gap-2.5 text-lg font-medium tracking-tight text-ink"
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Car className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
-              </span>
-              <span>RideFlow</span>
-            </Link>
+        <div className="flex h-16 w-full items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+          <Link
+            href="/"
+            className="flex shrink-0 items-center gap-2.5 text-lg font-medium tracking-tight text-ink"
+          >
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Car className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <span>RideFlow</span>
+          </Link>
 
-            <nav
-              aria-label="Main navigation"
-              className="hidden min-w-0 items-center gap-4 overflow-x-auto lg:gap-5 md:flex"
-            >
+          <nav
+            aria-label="Main navigation"
+            className={`hidden min-w-0 flex-1 items-center gap-2 overflow-x-auto md:flex ${
+              isAdminArea ? "justify-between" : "justify-evenly"
+            }`}
+          >
               {isAdminArea ? (
                 ADMIN_NAV.map((item) => {
                   const active =
@@ -186,19 +186,39 @@ export function Navbar({
                 DRIVER_NAV.map((item) => {
                   const active =
                     item.href === "/driver"
-                      ? pathname === "/driver"
+                      ? pathname === "/driver" ||
+                        pathname.startsWith("/driver/vehicle") ||
+                        pathname.startsWith("/driver/profile") ||
+                        pathname.startsWith("/driver/availability")
                       : pathname.startsWith(item.href);
+                  const badgeCount =
+                    item.href === "/driver/trips"
+                      ? driverBadges.trips
+                      : item.href === "/driver/pricing"
+                        ? driverBadges.pricing
+                        : 0;
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 ease-smooth ${
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 ease-smooth ${
                         active
                           ? "bg-primary font-medium text-primary-foreground"
                           : "font-normal text-ink-secondary hover:bg-raised hover:text-ink"
                       }`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span
+                          className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums ${
+                            active
+                              ? "bg-white/20 text-primary-foreground"
+                              : "border border-warning-border bg-warning-bg text-warning"
+                          }`}
+                        >
+                          {badgeCount}
+                        </span>
+                      )}
                     </Link>
                   );
                 })
@@ -292,7 +312,6 @@ export function Navbar({
                 </>
               )}
             </nav>
-          </div>
 
           <div className="hidden shrink-0 items-center gap-3 md:flex">
             {!isPortalArea && (
@@ -478,16 +497,29 @@ export function Navbar({
                   );
                 })
               ) : isDriverArea ? (
-                DRIVER_NAV.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className="rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition-colors duration-150 ease-smooth hover:bg-raised"
-                  >
-                    {item.label}
-                  </Link>
-                ))
+                DRIVER_NAV.map((item) => {
+                  const badgeCount =
+                    item.href === "/driver/trips"
+                      ? driverBadges.trips
+                      : item.href === "/driver/pricing"
+                        ? driverBadges.pricing
+                        : 0;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-ink transition-colors duration-150 ease-smooth hover:bg-raised"
+                    >
+                      <span>{item.label}</span>
+                      {badgeCount > 0 && (
+                        <span className="rounded-md border border-warning-border bg-warning-bg px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-warning">
+                          {badgeCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })
               ) : (
                 <>
                   <Link

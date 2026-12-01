@@ -9,12 +9,16 @@ import {
   onboardingStep2Schema,
   onboardingStep3Schema,
   onboardingStep4Schema,
+  driverProfileEditSchema,
+  driverVehicleSchema,
   blockOutSchema,
   pricingRequestSchema,
 } from "@/validation/driver";
 import { requireRole, AuthError } from "@/server/auth/requireRole";
 import { assertOwnsVehicle } from "@/server/auth/guards";
 import { getSettings } from "@/server/services/settings";
+import { getServiceVehiclePolicy } from "@/server/services/site-services";
+import { validateVehicleServicePolicy } from "@/server/services/service-policy";
 import {
   startTrip,
   completeTrip,
@@ -354,7 +358,7 @@ export async function updateDriverProfileAction(raw: unknown): Promise<Result> {
   try {
     const user = await requireRole("DRIVER", "ADMIN");
     const step1 = onboardingStep1Schema.safeParse(raw);
-    const step2 = onboardingStep2Schema.safeParse(raw);
+    const step2 = driverProfileEditSchema.safeParse(raw);
     if (!step1.success || !step2.success) {
       return {
         ok: false,
@@ -387,12 +391,6 @@ export async function updateDriverProfileAction(raw: unknown): Promise<Result> {
           cityId,
         })),
       });
-      if (profile.vehicles[0]) {
-        await tx.vehicle.update({
-          where: { id: profile.vehicles[0].id },
-          data: { offeredService: step2.data.offeredService },
-        });
-      }
     });
 
     revalidatePath("/driver/profile");
@@ -407,22 +405,163 @@ export async function updateDriverProfileAction(raw: unknown): Promise<Result> {
   }
 }
 
-export async function updateDriverVehicleAction(
-  vehicleId: string,
+export async function createDriverVehicleAction(
   raw: unknown
-): Promise<Result> {
+): Promise<Result<{ vehicleId: string }>> {
   try {
     const user = await requireRole("DRIVER", "ADMIN");
-    if (user.role !== "ADMIN") {
-      await assertOwnsVehicle(vehicleId, user.id);
-    }
-    const parsed = onboardingStep3Schema.safeParse(raw);
+    const parsed = driverVehicleSchema.safeParse(raw);
     if (!parsed.success) {
       return {
         ok: false,
         code: "VALIDATION_ERROR",
         message: "Please check your vehicle details.",
         fields: zodFields(parsed.error),
+      };
+    }
+
+    const profile = await getOrCreateDriverProfile(user.id);
+    const plate = parsed.data.licensePlate.toUpperCase();
+
+    const plateConflict = await prisma.vehicle.findFirst({
+      where: { licensePlate: plate },
+    });
+    if (plateConflict) {
+      return {
+        ok: false,
+        code: "PLATE_EXISTS",
+        message: "A vehicle with this licence plate is already registered.",
+        fields: { licensePlate: "This licence plate is already registered." },
+      };
+    }
+
+    const policy = await getServiceVehiclePolicy(prisma);
+    const check = validateVehicleServicePolicy(
+      parsed.data.offeredService,
+      policy,
+      profile.vehicles
+    );
+    if (!check.ok) {
+      return {
+        ok: false,
+        code: "SERVICE_POLICY_CONFLICT",
+        message: check.message,
+      };
+    }
+
+    const cityName = profile.homeCity?.name ?? "colombo";
+    const slug = generateVehicleSlug({
+      year: parsed.data.year,
+      make: parsed.data.make,
+      model: parsed.data.model,
+      city: cityName,
+    });
+
+    const created = await prisma.vehicle.create({
+      data: {
+        driverProfileId: profile.id,
+        slug,
+        make: parsed.data.make,
+        model: parsed.data.model,
+        year: parsed.data.year,
+        vehicleType: parsed.data.vehicleType,
+        licensePlate: plate,
+        seats: parsed.data.seats,
+        transmission: parsed.data.transmission,
+        hasAC: parsed.data.hasAC,
+        kmPerLiter: parsed.data.kmPerLiter,
+        description: parsed.data.description,
+        conditions: parsed.data.conditions,
+        photos: parsed.data.photos,
+        offeredService: parsed.data.offeredService,
+        isListed: true,
+      },
+    });
+
+    revalidatePath("/driver");
+    revalidatePath("/driver/vehicle");
+    revalidatePath("/driver/pricing");
+    revalidatePath("/driver/availability");
+    revalidatePath("/vehicles");
+    revalidateTag("vehicles");
+    return { ok: true, data: { vehicleId: created.id } };
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    return { ok: false, code: "ERROR", message: "Could not add vehicle." };
+  }
+}
+
+export async function updateDriverVehicleAction(
+  vehicleId: string,
+  raw: unknown
+): Promise<Result> {
+  try {
+    const user = await requireRole("DRIVER", "ADMIN");
+    const ownedVehicle =
+      user.role === "ADMIN"
+        ? await prisma.vehicle.findUnique({ where: { id: vehicleId } })
+        : await assertOwnsVehicle(vehicleId, user.id);
+
+    if (!ownedVehicle) {
+      return { ok: false, code: "NOT_FOUND", message: "Vehicle not found." };
+    }
+
+    const parsed = driverVehicleSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "Please check your vehicle details.",
+        fields: zodFields(parsed.error),
+      };
+    }
+
+    const plate = parsed.data.licensePlate.toUpperCase();
+    const plateConflict = await prisma.vehicle.findFirst({
+      where: {
+        licensePlate: plate,
+        id: { not: vehicleId },
+      },
+    });
+    if (plateConflict) {
+      return {
+        ok: false,
+        code: "PLATE_EXISTS",
+        message: "A vehicle with this licence plate is already registered.",
+        fields: { licensePlate: "This licence plate is already registered." },
+      };
+    }
+
+    const [policy, otherVehicles] = await Promise.all([
+      getServiceVehiclePolicy(prisma),
+      prisma.vehicle.findMany({
+        where: {
+          driverProfileId: ownedVehicle.driverProfileId,
+          id: { not: vehicleId },
+        },
+        select: {
+          id: true,
+          year: true,
+          make: true,
+          model: true,
+          licensePlate: true,
+          offeredService: true,
+        },
+      }),
+    ]);
+
+    const check = validateVehicleServicePolicy(
+      parsed.data.offeredService,
+      policy,
+      otherVehicles
+    );
+    if (!check.ok) {
+      return {
+        ok: false,
+        code: "SERVICE_POLICY_CONFLICT",
+        message: check.message,
       };
     }
 
@@ -433,7 +572,7 @@ export async function updateDriverVehicleAction(
         model: parsed.data.model,
         year: parsed.data.year,
         vehicleType: parsed.data.vehicleType,
-        licensePlate: parsed.data.licensePlate.toUpperCase(),
+        licensePlate: plate,
         seats: parsed.data.seats,
         transmission: parsed.data.transmission,
         hasAC: parsed.data.hasAC,
@@ -441,10 +580,13 @@ export async function updateDriverVehicleAction(
         description: parsed.data.description,
         conditions: parsed.data.conditions,
         photos: parsed.data.photos,
+        offeredService: parsed.data.offeredService,
       },
     });
 
+    revalidatePath("/driver");
     revalidatePath("/driver/vehicle");
+    revalidatePath("/driver/pricing");
     revalidatePath("/vehicles");
     revalidateTag("vehicles");
     return { ok: true, data: undefined };

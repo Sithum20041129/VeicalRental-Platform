@@ -53,6 +53,31 @@ export default async function RootLayout({
       ? await prisma.pricingRequest.count({ where: { status: "PENDING" } })
       : 0;
 
+  let driverBadges = { trips: 0, pricing: 0 };
+  if (user && (user.role === "DRIVER" || user.role === "ADMIN")) {
+    const driverProfile = await prisma.driverProfile.findUnique({
+      where: { userId: user.id },
+      select: { id: true },
+    });
+    if (driverProfile) {
+      const [trips, pricing] = await Promise.all([
+        prisma.booking.count({
+          where: {
+            driverProfileId: driverProfile.id,
+            status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+          },
+        }),
+        prisma.pricingRequest.count({
+          where: {
+            vehicle: { driverProfileId: driverProfile.id },
+            status: "PENDING",
+          },
+        }),
+      ]);
+      driverBadges = { trips, pricing };
+    }
+  }
+
   return (
     <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen flex flex-col font-sans">
@@ -60,6 +85,7 @@ export default async function RootLayout({
           <Navbar
             services={activeServices}
             pendingPricingCount={pendingPricingCount}
+            driverBadges={driverBadges}
             user={
               user
                 ? {

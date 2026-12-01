@@ -78,4 +78,13 @@ export const siteServiceSchema = z.object({
       message: "Link path must start with /",
     }),
   isActive: z.boolean().default(true),
+  serviceType: z
+    .enum(["WITH_DRIVER", "WITHOUT_DRIVER", "GENERAL"])
+    .default("GENERAL"),
+  allowMultipleVehicles: z.boolean().default(true),
+});
+
+export const serviceVehiclePolicySchema = z.object({
+  WITH_DRIVER: z.boolean(),
+  WITHOUT_DRIVER: z.boolean(),
 });

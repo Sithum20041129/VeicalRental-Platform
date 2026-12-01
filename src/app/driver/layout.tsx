@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePageRole } from "@/server/auth/requireRole";
 import { prisma } from "@/lib/prisma";
+import { DriverDashboardSubnav } from "@/components/driver/driver-subnav";
 
 export const dynamic = "force-dynamic";
 
@@ -16,14 +17,8 @@ export default async function DriverLayout({
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-        <div>
-          <p className="text-xs font-medium text-primary">Driver portal</p>
-          <h2 className="text-xl font-medium text-ink">{user.name}</h2>
-        </div>
-      </div>
-
+    <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
+      <DriverDashboardSubnav />
       {profile && !profile.isProfileComplete && (
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-border bg-warning-bg p-4">
           <p className="text-sm font-medium text-ink">

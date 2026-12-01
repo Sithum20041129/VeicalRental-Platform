@@ -12,6 +12,7 @@ import {
   settingsUpdateSchema,
   citySchema,
   siteServiceSchema,
+  serviceVehiclePolicySchema,
 } from "@/validation/admin";
 import { requireRole, AuthError } from "@/server/auth/requireRole";
 import {
@@ -25,7 +26,12 @@ import {
   BookingRuleError,
 } from "@/server/services/booking";
 import { updateSettings } from "@/server/services/settings";
-import { getSiteServices, saveSiteServices } from "@/server/services/site-services";
+import {
+  getSiteServices,
+  saveSiteServices,
+  getServiceVehiclePolicy,
+  saveServiceVehiclePolicy,
+} from "@/server/services/site-services";
 import { recordAuditLog } from "@/server/services/audit";
 import { sendTransactionalEmail, renderEmailHtml } from "@/server/services/email";
 
@@ -609,6 +615,17 @@ export async function upsertSiteServiceAction(
       : [...current, { id: serviceId, ...parsed.data }];
 
     await saveSiteServices(prisma, next);
+
+    if (parsed.data.serviceType !== "GENERAL") {
+      const policy = await getServiceVehiclePolicy(prisma);
+      if (policy[parsed.data.serviceType] !== parsed.data.allowMultipleVehicles) {
+        await saveServiceVehiclePolicy(prisma, {
+          ...policy,
+          [parsed.data.serviceType]: parsed.data.allowMultipleVehicles,
+        });
+      }
+    }
+
     await recordAuditLog(prisma, {
       actorId: admin.id,
       action: id ? "SERVICE_UPDATED" : "SERVICE_CREATED",
@@ -620,12 +637,62 @@ export async function upsertSiteServiceAction(
     revalidatePath("/", "layout");
     revalidatePath("/");
     revalidatePath("/admin/services");
+    revalidatePath("/driver/vehicle");
     return { ok: true, data: undefined };
   } catch (err) {
     if (err instanceof AuthError) {
       return { ok: false, code: err.code, message: err.message };
     }
     return { ok: false, code: "ERROR", message: "Could not save service." };
+  }
+}
+
+export async function updateServiceVehiclePolicyAction(
+  raw: unknown
+): Promise<Result> {
+  try {
+    const admin = await requireRole("ADMIN");
+    const parsed = serviceVehiclePolicySchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "Invalid service vehicle policy.",
+      };
+    }
+
+    await saveServiceVehiclePolicy(prisma, parsed.data);
+
+    const services = await getSiteServices(prisma);
+    const synced = services.map((s) =>
+      s.serviceType === "WITH_DRIVER"
+        ? { ...s, allowMultipleVehicles: parsed.data.WITH_DRIVER }
+        : s.serviceType === "WITHOUT_DRIVER"
+          ? { ...s, allowMultipleVehicles: parsed.data.WITHOUT_DRIVER }
+          : s
+    );
+    await saveSiteServices(prisma, synced);
+
+    await recordAuditLog(prisma, {
+      actorId: admin.id,
+      action: "SERVICE_POLICY_UPDATED",
+      entityType: "ServiceVehiclePolicy",
+      entityId: "serviceVehiclePolicy",
+      meta: parsed.data,
+    });
+
+    revalidatePath("/admin/services");
+    revalidatePath("/driver/vehicle");
+    return { ok: true, data: undefined };
+  } catch (err) {
+    if (err instanceof AuthError) {
+      return { ok: false, code: err.code, message: err.message };
+    }
+    return {
+      ok: false,
+      code: "ERROR",
+      message: "Could not update service vehicle rules.",
+    };
   }
 }
 

@@ -33,6 +33,13 @@ export const onboardingStep2Schema = z.object({
   offeredService: z.nativeEnum(OfferedService),
 });
 
+export const driverProfileEditSchema = z.object({
+  homeCityId: z.string().min(1, "Please select your home city"),
+  serviceCityIds: z
+    .array(z.string().min(1))
+    .min(1, "Select at least one operating city"),
+});
+
 export const onboardingStep3Schema = z.object({
   make: z.string().trim().min(2, "Enter the vehicle make").max(50),
   model: z.string().trim().min(1, "Enter the vehicle model").max(60),
@@ -91,4 +98,8 @@ export const pricingRequestSchema = z.object({
   serviceType: z.nativeEnum(ServiceType),
   hourlyRate: z.coerce.number().positive("Hourly rate must be greater than 0"),
   dailyRate: z.coerce.number().positive("Daily rate must be greater than 0"),
+});
+
+export const driverVehicleSchema = onboardingStep3Schema.extend({
+  offeredService: z.nativeEnum(OfferedService),
 });

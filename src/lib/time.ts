@@ -9,8 +9,7 @@ export function formatBusinessDateTime(
   pattern = "MMM d, yyyy 'at' h:mm a"
 ): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  const tzLabel = timezone === "Asia/Colombo" ? "Colombo time" : timezone;
-  return `${formatInTimeZone(d, timezone, pattern)} (${tzLabel})`;
+  return formatInTimeZone(d, timezone, pattern);
 }
 
 export function formatBusinessDate(
