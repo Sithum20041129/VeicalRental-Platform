@@ -160,8 +160,6 @@ export default async function RootLayout({
             pendingPricingCount={pendingPricingCount}
             adminNotifications={adminNotifications}
             driverBadges={driverBadges}
-            contactEmail={siteSettings.contactEmail}
-            contactPhone={siteSettings.contactPhone}
             user={
               user
                 ? {

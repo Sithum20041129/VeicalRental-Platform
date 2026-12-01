@@ -16,10 +16,6 @@ import {
   Settings,
   UserCheck,
   Bell,
-  MapPin,
-  Mail,
-  Phone,
-  Headphones,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/server/actions/auth";
@@ -68,16 +64,12 @@ export function Navbar({
   pendingPricingCount = 0,
   adminNotifications = [],
   driverBadges = { trips: 0, pricing: 0 },
-  contactEmail = "support@rideflow.lk",
-  contactPhone = "+94 77 123 4567",
 }: {
   user: NavbarUser | null;
   services?: SiteService[];
   pendingPricingCount?: number;
   adminNotifications?: AdminNotificationItem[];
   driverBadges?: { trips: number; pricing: number };
-  contactEmail?: string;
-  contactPhone?: string;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -144,38 +136,6 @@ export function Navbar({
 
   return (
     <>
-      {/* Top Dark Utility Info Strip (public site) */}
-      {!isPortalArea && (
-        <div className="hidden border-b border-white/10 bg-charcoal-deep text-xs text-slate-300 md:block no-print">
-          <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center gap-6">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                <span>Colombo, Sri Lanka</span>
-              </span>
-              <a
-                href={`mailto:${contactEmail}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
-              >
-                <Mail className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                <span>{contactEmail}</span>
-              </a>
-              <a
-                href={`tel:${contactPhone}`}
-                className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
-              >
-                <Phone className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                <span>{contactPhone}</span>
-              </a>
-            </div>
-            <div className="inline-flex items-center gap-1.5 text-slate-200">
-              <Headphones className="h-3.5 w-3.5 text-brand" strokeWidth={1.75} aria-hidden="true" />
-              <span>24/7 Customer Support</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Main Sticky Dark Charcoal Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-charcoal text-white shadow-sm no-print">
         <div
