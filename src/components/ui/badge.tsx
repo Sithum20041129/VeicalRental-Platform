@@ -5,9 +5,9 @@ type BadgeTone = "neutral" | "blue" | "green" | "amber" | "red";
 
 const TONES: Record<BadgeTone, string> = {
   neutral: "bg-raised text-ink-secondary border-border",
-  blue: "bg-card/95 text-ink border-border",
-  green: "bg-emerald-50/90 text-emerald-800 border-emerald-200",
-  amber: "bg-warning-bg text-warning border-warning-border",
+  blue: "bg-charcoal text-white border-charcoal",
+  green: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  amber: "bg-brand text-brand-foreground border-brand font-semibold",
   red: "bg-danger-bg text-danger border-red-200",
 };
 

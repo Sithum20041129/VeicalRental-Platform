@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Plus } from "lucide-react";
-import type { OfferedService } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -15,17 +14,15 @@ import {
   EditVehicleForm,
   type DriverVehicleFormModel,
 } from "@/components/driver/edit-vehicle-form";
+import {
+  formatServiceTypeLabel,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 import type { ServiceVehiclePolicy } from "@/server/services/service-policy";
 
 export interface DriverVehicleItem extends DriverVehicleFormModel {
   isListed: boolean;
 }
-
-const OFFERED_LABELS: Record<OfferedService, string> = {
-  WITH_DRIVER: "With driver",
-  WITHOUT_DRIVER: "Self-drive",
-  BOTH: "With driver & Self-drive",
-};
 
 export function DriverVehiclesClient({
   vehicles,
@@ -51,6 +48,7 @@ export function DriverVehiclesClient({
       model: v.model,
       licensePlate: v.licensePlate,
       offeredService: v.offeredService,
+      serviceTypes: v.serviceTypes,
     }));
 
   const allVehiclesInfo = vehicles.map((v) => ({
@@ -60,6 +58,7 @@ export function DriverVehiclesClient({
     model: v.model,
     licensePlate: v.licensePlate,
     offeredService: v.offeredService,
+    serviceTypes: v.serviceTypes,
   }));
 
   return (
@@ -68,6 +67,9 @@ export function DriverVehiclesClient({
         <div className="flex flex-wrap items-center gap-2">
           {vehicles.map((v) => {
             const active = selectedVehicle?.id === v.id;
+            const serviceSummary = getVehicleServiceTypes(v)
+              .map(formatServiceTypeLabel)
+              .join(", ");
             return (
               <button
                 key={v.id}
@@ -83,7 +85,7 @@ export function DriverVehiclesClient({
                   {v.year} {v.make} {v.model}
                 </div>
                 <div className="mt-0.5 font-mono text-xs text-ink-muted">
-                  {v.licensePlate} · {OFFERED_LABELS[v.offeredService]}
+                  {v.licensePlate} · {serviceSummary}
                 </div>
               </button>
             );

@@ -8,6 +8,7 @@ import { searchVehicles } from "@/server/services/catalog";
 import { getSettings } from "@/server/services/settings";
 import { parseBusinessDateTime } from "@/lib/time";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { VehicleCard } from "@/components/vehicle/vehicle-card";
 import { CatalogFilters } from "@/components/vehicle/catalog-filters";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -94,8 +95,7 @@ export default async function VehiclesCatalogPage({
   if (filters.serviceType) {
     chips.push({
       key: "serviceType",
-      label:
-        filters.serviceType === "WITH_DRIVER" ? "With Driver" : "Self-Drive",
+      label: formatServiceTypeLabel(filters.serviceType),
     });
   }
   if (filters.vehicleType) {
@@ -112,10 +112,16 @@ export default async function VehiclesCatalogPage({
     chips.push({ key: "seats", label: `${filters.seats}+ seats` });
   }
   if (filters.minPrice !== undefined) {
-    chips.push({ key: "minPrice", label: `Min ${filters.minPrice} LKR` });
+    chips.push({
+      key: "minPrice",
+      label: `Min ${filters.minPrice} ${settings.currency}`,
+    });
   }
   if (filters.maxPrice !== undefined) {
-    chips.push({ key: "maxPrice", label: `Max ${filters.maxPrice} LKR` });
+    chips.push({
+      key: "maxPrice",
+      label: `Max ${filters.maxPrice} ${settings.currency}`,
+    });
   }
   if (filters.startTime && filters.endTime) {
     chips.push({ key: "startTime", label: "Dates filtered" });
@@ -141,19 +147,27 @@ export default async function VehiclesCatalogPage({
   const querySuffix = carryParams.toString() ? `?${carryParams.toString()}` : "";
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mb-6">
-        <h1 className="text-3xl font-medium tracking-[-0.015em] text-ink">
-          Available vehicles
-        </h1>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Showing{" "}
-          <span className="font-mono font-medium tabular-nums text-ink">
-            {catalog.total}
-          </span>{" "}
-          verified vehicle{catalog.total === 1 ? "" : "s"}
-        </p>
-      </div>
+    <div className="bg-surface">
+      <section className="border-b border-white/10 bg-charcoal py-8 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+            Verified Sri Lanka Fleet
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-white">
+            Available Vehicles
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-300">
+            Showing{" "}
+            <span className="font-mono font-semibold tabular-nums text-brand">
+              {catalog.total}
+            </span>{" "}
+            verified vehicle{catalog.total === 1 ? "" : "s"} ready for instant
+            booking
+          </p>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
 
       {chips.length > 0 && (
         <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -224,6 +238,7 @@ export default async function VehiclesCatalogPage({
             </>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -32,6 +32,8 @@ enum OfferedService {
 enum ServiceType {
   WITH_DRIVER
   WITHOUT_DRIVER
+  AIRPORT_TRANSFER
+  WEDDING_EVENT
 }
 
 enum RequestStatus {
@@ -164,6 +166,7 @@ model Vehicle {
   conditions      String
   photos          String[]
   offeredService  OfferedService
+  serviceTypes    ServiceType[]    @default([])
   isListed        Boolean          @default(true)
   pricing         DriverPricing[]
   pricingRequests PricingRequest[]

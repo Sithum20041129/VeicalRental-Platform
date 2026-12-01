@@ -1,7 +1,7 @@
 import { addHours } from "date-fns";
-import type { ServiceType, VehicleType } from "@prisma/client";
+import type { Prisma, ServiceType, VehicleType } from "@prisma/client";
 import { getSettings, type DbClient } from "./settings";
-import { resolveAndCalculatePrice } from "./pricing";
+import { estimateRoadDistanceKm, resolveAndCalculatePrice } from "./pricing";
 
 export interface RecommendedVehicle {
   id: string;
@@ -62,47 +62,73 @@ export async function getRecommendations(
   }
 
   const requestedBlockedUntil = addHours(params.endTime, settings.bufferHours);
+  const serviceWhere: Prisma.VehicleWhereInput =
+    params.serviceType === "WITH_DRIVER" ||
+    params.serviceType === "WITHOUT_DRIVER"
+      ? {
+          OR: [
+            { serviceTypes: { has: params.serviceType } },
+            {
+              AND: [
+                { serviceTypes: { isEmpty: true } },
+                { offeredService: { in: [params.serviceType, "BOTH"] } },
+              ],
+            },
+          ],
+        }
+      : { serviceTypes: { has: params.serviceType } };
 
-  const candidates = await db.vehicle.findMany({
-    where: {
-      id: { not: params.excludeVehicleId },
-      isListed: true,
-      offeredService: { in: [params.serviceType, "BOTH"] },
-      driverProfile: {
-        isRemoved: false,
-        isProfileComplete: true,
-        ...(params.currentUserId
-          ? { userId: { not: params.currentUserId } }
-          : {}),
-        AND: [
-          { serviceCities: { some: { cityId: params.startCityId } } },
-          { serviceCities: { some: { cityId: params.endCityId } } },
-        ],
-      },
-      bookings: {
-        none: {
-          status: { in: ["CONFIRMED", "IN_PROGRESS"] },
-          startTime: { lt: requestedBlockedUntil },
-          blockedUntil: { gt: params.startTime },
+  const [candidates, startCity, endCity] = await Promise.all([
+    db.vehicle.findMany({
+      where: {
+        id: { not: params.excludeVehicleId },
+        isListed: true,
+        ...serviceWhere,
+        driverProfile: {
+          isRemoved: false,
+          isProfileComplete: true,
+          ...(params.currentUserId
+            ? { userId: { not: params.currentUserId } }
+            : {}),
+          AND: [
+            { serviceCities: { some: { cityId: params.startCityId } } },
+            { serviceCities: { some: { cityId: params.endCityId } } },
+          ],
+          bookings: {
+            none: {
+              status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+              startTime: { lt: requestedBlockedUntil },
+              blockedUntil: { gt: params.startTime },
+            },
+          },
+        },
+        blocks: {
+          none: {
+            startTime: { lt: params.endTime },
+            endTime: { gt: params.startTime },
+          },
         },
       },
-      blocks: {
-        none: {
-          startTime: { lt: params.endTime },
-          endTime: { gt: params.startTime },
+      include: {
+        driverProfile: {
+          include: {
+            homeCity: true,
+          },
         },
       },
-    },
-    include: {
-      driverProfile: {
-        include: {
-          homeCity: true,
-        },
-      },
-    },
-    take: 48,
-  });
+      take: 48,
+    }),
+    db.city.findUnique({
+      where: { id: params.startCityId },
+      select: { lat: true, lng: true },
+    }),
+    db.city.findUnique({
+      where: { id: params.endCityId },
+      select: { lat: true, lng: true },
+    }),
+  ]);
 
+  const distanceKm = estimateRoadDistanceKm(startCity, endCity);
   const priced: RecommendedVehicle[] = [];
   for (const v of candidates) {
     const quote = await resolveAndCalculatePrice(db, {
@@ -112,6 +138,7 @@ export async function getRecommendations(
       startTime: params.startTime,
       endTime: params.endTime,
       currency: settings.currency,
+      distanceKm,
     });
     if (!quote) continue;
 

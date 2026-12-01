@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DriverTripActions } from "@/components/driver/trip-actions";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import type { BookingStatus, PaymentStatus, ServiceType } from "@prisma/client";
 
 export interface DriverTripModalData {
@@ -110,9 +111,7 @@ export function DriverTripModal({
                 <div className="flex justify-between gap-4 text-xs">
                   <span className="text-ink-secondary">Service type</span>
                   <span className="font-medium text-ink">
-                    {trip.serviceType === "WITH_DRIVER"
-                      ? "With driver"
-                      : "Self-drive"}
+                    {formatServiceTypeLabel(trip.serviceType)}
                   </span>
                 </div>
                 <div className="flex justify-between gap-4 text-xs">

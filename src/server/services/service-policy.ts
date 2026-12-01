@@ -1,13 +1,17 @@
 import type { OfferedService, ServiceType } from "@prisma/client";
+import {
+  ALL_SERVICE_TYPES,
+  PLATFORM_SERVICES,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 
-export interface ServiceVehiclePolicy {
-  WITH_DRIVER: boolean;
-  WITHOUT_DRIVER: boolean;
-}
+export type ServiceVehiclePolicy = Record<ServiceType, boolean>;
 
 export const DEFAULT_SERVICE_VEHICLE_POLICY: ServiceVehiclePolicy = {
   WITH_DRIVER: false,
   WITHOUT_DRIVER: true,
+  AIRPORT_TRANSFER: false,
+  WEDDING_EVENT: false,
 };
 
 export interface SiblingVehicleServiceInfo {
@@ -17,13 +21,14 @@ export interface SiblingVehicleServiceInfo {
   model: string;
   licensePlate: string;
   offeredService: OfferedService;
+  serviceTypes?: ServiceType[];
 }
 
 export function offersServiceType(
-  offered: OfferedService,
+  vehicle: { offeredService: OfferedService; serviceTypes?: ServiceType[] },
   type: ServiceType
 ): boolean {
-  return offered === "BOTH" || offered === type;
+  return getVehicleServiceTypes(vehicle).includes(type);
 }
 
 /**
@@ -31,23 +36,25 @@ export function offersServiceType(
  * admin-configured multi-vehicle policy and the driver's other vehicles.
  */
 export function validateVehicleServicePolicy(
-  requested: OfferedService,
+  requested: ServiceType[],
   policy: ServiceVehiclePolicy,
   otherVehicles: SiblingVehicleServiceInfo[]
 ): { ok: true } | { ok: false; conflictService: ServiceType; message: string } {
-  const checks: Array<{ type: ServiceType; label: string }> = [
-    { type: "WITH_DRIVER", label: "With driver" },
-    { type: "WITHOUT_DRIVER", label: "Self-drive" },
-  ];
+  if (requested.length === 0) {
+    return {
+      ok: false,
+      conflictService: "WITH_DRIVER",
+      message: "Select at least one service for this vehicle.",
+    };
+  }
 
-  for (const { type, label } of checks) {
-    if (!offersServiceType(requested, type)) continue;
+  for (const type of ALL_SERVICE_TYPES) {
+    if (!requested.includes(type)) continue;
     if (policy[type]) continue;
 
-    const existing = otherVehicles.find((v) =>
-      offersServiceType(v.offeredService, type)
-    );
+    const existing = otherVehicles.find((v) => offersServiceType(v, type));
     if (existing) {
+      const label = PLATFORM_SERVICES[type].title;
       return {
         ok: false,
         conflictService: type,

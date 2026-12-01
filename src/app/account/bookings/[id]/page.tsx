@@ -7,6 +7,7 @@ import { getSettings } from "@/server/services/settings";
 import { isWithinCustomerCancellationWindow } from "@/server/services/booking";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CancelBookingButton } from "@/components/account/cancel-booking-button";
@@ -80,9 +81,7 @@ export default async function CustomerBookingDetailPage({
             <div className="flex justify-between">
               <span className="text-slate-500">Service</span>
               <span className="font-semibold text-ink">
-                {booking.serviceType === "WITH_DRIVER"
-                  ? "With Professional Driver"
-                  : "Self-Drive"}
+                {formatServiceTypeLabel(booking.serviceType)}
               </span>
             </div>
             <div className="flex justify-between">
@@ -174,7 +173,7 @@ export default async function CustomerBookingDetailPage({
       <Card>
         <CardHeader>
           <CardTitle>
-            {booking.serviceType === "WITH_DRIVER"
+            {booking.serviceType !== "WITHOUT_DRIVER"
               ? "Driver Contact"
               : "Vehicle Owner Contact (Pickup)"}
           </CardTitle>

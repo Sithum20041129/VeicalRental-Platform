@@ -8,6 +8,7 @@ import {
   VehicleType,
 } from "@prisma/client";
 import { addHours } from "date-fns";
+import { DEFAULT_GLOBAL_RATES_USD } from "../src/lib/services-catalog";
 
 const prisma = new PrismaClient();
 
@@ -90,23 +91,9 @@ async function main() {
     return id;
   };
 
-  // 2. Global Pricing Matrix (VehicleType x ServiceType)
+  // 2. Global Pricing Matrix (VehicleType x ServiceType — all 4 code-defined services)
   console.log("Seeding Global Pricing Matrix...");
-  const pricingMatrix = [
-    { vehicleType: VehicleType.COMPACT, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "3.50", daily: "30.00" },
-    { vehicleType: VehicleType.COMPACT, serviceType: ServiceType.WITH_DRIVER, hourly: "5.00", daily: "45.00" },
-    { vehicleType: VehicleType.SEDAN, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "5.00", daily: "45.00" },
-    { vehicleType: VehicleType.SEDAN, serviceType: ServiceType.WITH_DRIVER, hourly: "7.00", daily: "65.00" },
-    { vehicleType: VehicleType.SUV, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "8.00", daily: "75.00" },
-    { vehicleType: VehicleType.SUV, serviceType: ServiceType.WITH_DRIVER, hourly: "11.00", daily: "100.00" },
-    { vehicleType: VehicleType.VAN, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "9.00", daily: "85.00" },
-    { vehicleType: VehicleType.VAN, serviceType: ServiceType.WITH_DRIVER, hourly: "12.00", daily: "110.00" },
-    { vehicleType: VehicleType.LUXURY, serviceType: ServiceType.WITHOUT_DRIVER, hourly: "18.00", daily: "160.00" },
-    { vehicleType: VehicleType.LUXURY, serviceType: ServiceType.WITH_DRIVER, hourly: "22.00", daily: "200.00" },
-    { vehicleType: VehicleType.MINI_BUS, serviceType: ServiceType.WITH_DRIVER, hourly: "25.00", daily: "230.00" },
-  ];
-
-  for (const price of pricingMatrix) {
+  for (const price of DEFAULT_GLOBAL_RATES_USD) {
     await prisma.globalPricing.create({
       data: {
         vehicleType: price.vehicleType,
@@ -219,6 +206,11 @@ async function main() {
       description:
         "Pristine white Toyota Premio F-Superior. Highly comfortable executive sedan ideal for family airport transfers, business travel, and city-to-city touring. Fully serviced with brand-new tires.",
       offeredService: OfferedService.BOTH,
+      serviceTypes: [
+        ServiceType.WITH_DRIVER,
+        ServiceType.WITHOUT_DRIVER,
+        ServiceType.AIRPORT_TRANSFER,
+      ],
       isListed: true,
       photos: [
         "https://images.unsplash.com/photo-1621007947382-bb3c3994e3fb?auto=format&fit=crop&w=1200&q=80",
@@ -285,6 +277,7 @@ async function main() {
       description:
         "Spacious and comfortable Toyota HiAce KDH Super GL. The preferred choice for foreign tourist groups, corporate delegations, and large families touring across Sri Lanka. Experienced driver provided.",
       offeredService: OfferedService.WITH_DRIVER,
+      serviceTypes: [ServiceType.WITH_DRIVER, ServiceType.AIRPORT_TRANSFER],
       isListed: true,
       photos: [
         "https://images.unsplash.com/photo-1565043666747-69f6646db940?auto=format&fit=crop&w=1200&q=80",
@@ -341,6 +334,7 @@ async function main() {
       description:
         "Ultra-economical Suzuki Stingray Hybrid with modern features like Head-Up Display (HUD), reverse camera, Apple CarPlay, and incredible 19.5 km/L fuel efficiency. Effortless to park anywhere in the city.",
       offeredService: OfferedService.WITHOUT_DRIVER,
+      serviceTypes: [ServiceType.WITHOUT_DRIVER],
       isListed: true,
       photos: [
         "https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=1200&q=80",
@@ -404,6 +398,12 @@ async function main() {
       description:
         "Commanding presence and uncompromised luxury. The Toyota Prado TX-L conquers hill-country terrain with effortless comfort. Equipped with 7 leather seats, multi-terrain monitor, and sunroof.",
       offeredService: OfferedService.BOTH,
+      serviceTypes: [
+        ServiceType.WITH_DRIVER,
+        ServiceType.WITHOUT_DRIVER,
+        ServiceType.AIRPORT_TRANSFER,
+        ServiceType.WEDDING_EVENT,
+      ],
       isListed: true,
       photos: [
         "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?auto=format&fit=crop&w=1200&q=80",
@@ -466,6 +466,11 @@ async function main() {
       description:
         "The pinnacle of German luxury. Obsidian black Mercedes-Benz E-Class AMG Line. Ideal for executive airport transfers, weddings, and premium travel throughout Sri Lanka.",
       offeredService: OfferedService.WITH_DRIVER,
+      serviceTypes: [
+        ServiceType.WITH_DRIVER,
+        ServiceType.AIRPORT_TRANSFER,
+        ServiceType.WEDDING_EVENT,
+      ],
       isListed: true,
       photos: [
         "https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?auto=format&fit=crop&w=1200&q=80",
@@ -520,6 +525,7 @@ async function main() {
       conditions: "Decommissioned vehicle.",
       description: "Past active vehicle now archived.",
       offeredService: OfferedService.WITH_DRIVER,
+      serviceTypes: [ServiceType.WITH_DRIVER],
       isListed: false,
       photos: [
         "https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80",

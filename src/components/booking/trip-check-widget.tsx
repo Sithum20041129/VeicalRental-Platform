@@ -7,8 +7,10 @@ import {
   AlertTriangle,
   CalendarClock,
   CheckCircle2,
+  Crown,
   KeyRound,
   Loader2,
+  Plane,
   RefreshCw,
   ShieldAlert,
   UserCheck,
@@ -21,6 +23,7 @@ import { CityCombobox, type CityOption } from "@/components/ui/city-combobox";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { formatCurrency } from "@/lib/money";
 import { formatVehicleType } from "@/lib/utils";
+import { PLATFORM_SERVICES } from "@/lib/services-catalog";
 import {
   checkTripAction,
   createBookingAction,
@@ -35,8 +38,8 @@ export interface TripWidgetProps {
     model: string;
     year: number;
     offeredService: OfferedService;
-    withDriverRates: { hourly: number; daily: number } | null;
-    selfDriveRates: { hourly: number; daily: number } | null;
+    serviceTypes: ServiceType[];
+    serviceRates: Record<ServiceType, { hourly: number; daily: number } | null>;
     currency: string;
   };
   cities: CityOption[];
@@ -85,11 +88,15 @@ export function TripCheckWidget({
 }: TripWidgetProps) {
   const router = useRouter();
 
+  const offeredTypes =
+    vehicle.serviceTypes.length > 0
+      ? vehicle.serviceTypes
+      : (["WITH_DRIVER"] as ServiceType[]);
+
   const defaultService: ServiceType =
-    initialTrip?.serviceType ??
-    (vehicle.offeredService === "WITHOUT_DRIVER"
-      ? "WITHOUT_DRIVER"
-      : "WITH_DRIVER");
+    initialTrip?.serviceType && offeredTypes.includes(initialTrip.serviceType)
+      ? initialTrip.serviceType
+      : offeredTypes[0];
 
   const [serviceType, setServiceType] = React.useState<ServiceType>(defaultService);
   const [startCityId, setStartCityId] = React.useState(
@@ -123,12 +130,18 @@ export function TripCheckWidget({
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const [conflictState, setConflictState] = React.useState(false);
 
-  const canWithDriver =
-    vehicle.offeredService === "WITH_DRIVER" ||
-    vehicle.offeredService === "BOTH";
-  const canSelfDrive =
-    vehicle.offeredService === "WITHOUT_DRIVER" ||
-    vehicle.offeredService === "BOTH";
+  function renderServiceIcon(st: ServiceType) {
+    if (st === "WITH_DRIVER") {
+      return <UserCheck className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />;
+    }
+    if (st === "WITHOUT_DRIVER") {
+      return <KeyRound className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />;
+    }
+    if (st === "AIRPORT_TRANSFER") {
+      return <Plane className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />;
+    }
+    return <Crown className="h-4 w-4 text-primary" strokeWidth={1.5} aria-hidden="true" />;
+  }
 
   function selectService(next: ServiceType) {
     setServiceType(next);
@@ -241,67 +254,45 @@ export function TripCheckWidget({
 
       {/* Service type selection (VEH-05, VEH-06) */}
       <div className="mt-4">
-        <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          How would you like to travel?
+        <label className="text-xs font-medium text-ink-muted">
+          Choose a service
         </label>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            disabled={!canWithDriver}
-            onClick={() => selectService("WITH_DRIVER")}
-            className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
-              serviceType === "WITH_DRIVER"
-                ? "border-primary bg-blue-50/70 ring-1 ring-primary"
-                : canWithDriver
-                ? "border-border bg-white hover:bg-slate-50"
-                : "cursor-not-allowed border-border bg-slate-100 opacity-60"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
-              <UserCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-              With Driver
-            </span>
-            <span className="mt-1 text-xs text-slate-600">
-              {canWithDriver && vehicle.withDriverRates
-                ? `${formatCurrency(vehicle.withDriverRates.daily, vehicle.currency)}/day`
-                : "Not offered"}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={!canSelfDrive}
-            onClick={() => selectService("WITHOUT_DRIVER")}
-            className={`flex flex-col items-start rounded-xl border p-3 text-left transition-all ${
-              serviceType === "WITHOUT_DRIVER"
-                ? "border-cta bg-emerald-50/70 ring-1 ring-cta"
-                : canSelfDrive
-                ? "border-border bg-white hover:bg-slate-50"
-                : "cursor-not-allowed border-border bg-slate-100 opacity-60"
-            }`}
-          >
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold text-ink">
-              <KeyRound className="h-4 w-4 text-cta" aria-hidden="true" />
-              Drive it myself
-            </span>
-            <span className="mt-1 text-xs text-slate-600">
-              {canSelfDrive && vehicle.selfDriveRates
-                ? `${formatCurrency(vehicle.selfDriveRates.daily, vehicle.currency)}/day`
-                : "Not offered"}
-            </span>
-          </button>
+        <div
+          className={`mt-2 grid gap-2 ${
+            offeredTypes.length === 1 ? "grid-cols-1" : "grid-cols-2"
+          }`}
+        >
+          {offeredTypes.map((st) => {
+            const def = PLATFORM_SERVICES[st];
+            const rates = vehicle.serviceRates[st];
+            const isActive = serviceType === st;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => selectService(st)}
+                className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors duration-150 ${
+                  isActive
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border bg-card hover:bg-raised"
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  {renderServiceIcon(st)}
+                  {def.shortLabel}
+                </span>
+                <span className="mt-1 font-mono text-xs tabular-nums text-ink-secondary">
+                  {rates
+                    ? `${formatCurrency(rates.daily, vehicle.currency)}${def.primaryRateUnit}`
+                    : "Rate pending"}
+                </span>
+              </button>
+            );
+          })}
         </div>
-
-        {!canSelfDrive && (
-          <p className="mt-1.5 text-xs text-slate-500">
-            This owner doesn&apos;t offer self-drive.
-          </p>
-        )}
-        {!canWithDriver && (
-          <p className="mt-1.5 text-xs text-slate-500">
-            This owner only offers self-drive rentals.
-          </p>
-        )}
+        <p className="mt-1.5 text-xs text-ink-muted">
+          {PLATFORM_SERVICES[serviceType].pricingModelName}
+        </p>
       </div>
 
       <form onSubmit={handleCheckTrip} className="mt-4 space-y-3.5">
@@ -429,44 +420,120 @@ export function TripCheckWidget({
               </span>
             </div>
 
-            <div className="space-y-1.5 text-sm text-slate-700 border-t border-emerald-200/80 pt-3">
-              {checkResult.pricing.billableDays > 0 && (
-                <div className="flex justify-between">
-                  <span>
-                    {checkResult.pricing.billableDays} day
-                    {checkResult.pricing.billableDays > 1 ? "s" : ""} ×{" "}
-                    {formatCurrency(
-                      checkResult.pricing.appliedDailyRate,
-                      checkResult.pricing.currency
-                    )}
-                  </span>
-                  <span className="font-medium">
-                    {formatCurrency(
-                      checkResult.pricing.billableDays *
+            <div className="space-y-1.5 border-t border-emerald-200/80 pt-3 text-sm text-ink-secondary">
+              {serviceType === "AIRPORT_TRANSFER" ? (
+                <>
+                  <div className="flex justify-between">
+                    <span>Base transfer fee</span>
+                    <span className="font-mono font-medium tabular-nums text-ink">
+                      {formatCurrency(
                         checkResult.pricing.appliedDailyRate,
-                      checkResult.pricing.currency
-                    )}
-                  </span>
-                </div>
-              )}
-              {checkResult.pricing.billableHours > 0 && (
-                <div className="flex justify-between">
-                  <span>
-                    {checkResult.pricing.billableHours} hour
-                    {checkResult.pricing.billableHours > 1 ? "s" : ""} ×{" "}
-                    {formatCurrency(
-                      checkResult.pricing.appliedHourlyRate,
-                      checkResult.pricing.currency
-                    )}
-                  </span>
-                  <span className="font-medium">
-                    {formatCurrency(
-                      checkResult.pricing.billableHours *
+                        checkResult.pricing.currency
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>
+                      Road distance ({checkResult.pricing.distanceKm ?? 25} km ×{" "}
+                      {formatCurrency(
                         checkResult.pricing.appliedHourlyRate,
-                      checkResult.pricing.currency
-                    )}
-                  </span>
-                </div>
+                        checkResult.pricing.currency
+                      )}
+                      /km)
+                    </span>
+                    <span className="font-mono font-medium tabular-nums text-ink">
+                      {formatCurrency(
+                        checkResult.pricing.roadDistanceFee ?? 0,
+                        checkResult.pricing.currency
+                      )}
+                    </span>
+                  </div>
+                </>
+              ) : serviceType === "WEDDING_EVENT" ? (
+                <>
+                  <div className="flex justify-between">
+                    <span>8-hour event package</span>
+                    <span className="font-mono font-medium tabular-nums text-ink">
+                      {formatCurrency(
+                        checkResult.pricing.appliedDailyRate,
+                        checkResult.pricing.currency
+                      )}
+                    </span>
+                  </div>
+                  {checkResult.pricing.billableHours > 0 && (
+                    <div className="flex justify-between">
+                      <span>
+                        {checkResult.pricing.billableHours} extra hour
+                        {checkResult.pricing.billableHours > 1 ? "s" : ""} ×{" "}
+                        {formatCurrency(
+                          checkResult.pricing.appliedHourlyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                      <span className="font-mono font-medium tabular-nums text-ink">
+                        {formatCurrency(
+                          checkResult.pricing.billableHours *
+                            checkResult.pricing.appliedHourlyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  {checkResult.pricing.billableDays > 0 && (
+                    <div className="flex justify-between">
+                      <span>
+                        {checkResult.pricing.billableDays} day
+                        {checkResult.pricing.billableDays > 1 ? "s" : ""} ×{" "}
+                        {formatCurrency(
+                          checkResult.pricing.appliedDailyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                      <span className="font-mono font-medium tabular-nums text-ink">
+                        {formatCurrency(
+                          checkResult.pricing.billableDays *
+                            checkResult.pricing.appliedDailyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {checkResult.pricing.billableHours > 0 && (
+                    <div className="flex justify-between">
+                      <span>
+                        {checkResult.pricing.billableHours} hour
+                        {checkResult.pricing.billableHours > 1 ? "s" : ""} ×{" "}
+                        {formatCurrency(
+                          checkResult.pricing.appliedHourlyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                      <span className="font-mono font-medium tabular-nums text-ink">
+                        {formatCurrency(
+                          checkResult.pricing.billableHours *
+                            checkResult.pricing.appliedHourlyRate,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                    </div>
+                  )}
+                  {(checkResult.pricing.roadDistanceFee ?? 0) > 0 && (
+                    <div className="flex justify-between">
+                      <span>
+                        Inter-city distance ({checkResult.pricing.distanceKm ?? 0} km)
+                      </span>
+                      <span className="font-mono font-medium tabular-nums text-ink">
+                        {formatCurrency(
+                          checkResult.pricing.roadDistanceFee ?? 0,
+                          checkResult.pricing.currency
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </>
               )}
               {checkResult.pricing.smartCapped && (
                 <p className="text-xs font-medium text-emerald-800">
@@ -474,9 +541,14 @@ export function TripCheckWidget({
                   saved you money.
                 </p>
               )}
-              <div className="flex justify-between border-t border-emerald-200 pt-2 text-base font-extrabold text-ink">
+              {checkResult.pricing.formulaNote && (
+                <p className="text-xs text-ink-muted">
+                  {checkResult.pricing.formulaNote}
+                </p>
+              )}
+              <div className="flex justify-between border-t border-emerald-200 pt-2 text-base font-semibold text-ink">
                 <span>Total (Pay at pickup)</span>
-                <span>
+                <span className="font-mono tabular-nums">
                   {formatCurrency(
                     checkResult.pricing.totalPrice,
                     checkResult.pricing.currency

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { resolveEffectivePrice } from "@/server/services/pricing";
+import { getVehicleServiceTypes } from "@/lib/services-catalog";
 import { DriverPricingClient } from "@/components/driver/driver-pricing-client";
 
 export const dynamic = "force-dynamic";
@@ -28,10 +29,7 @@ export default async function DriverPricingPage({
   const vehicle =
     profile.vehicles.find((v) => v.id === sp.vehicleId) ?? profile.vehicles[0];
 
-  const offeredServices: ServiceType[] =
-    vehicle.offeredService === "BOTH"
-      ? ["WITH_DRIVER", "WITHOUT_DRIVER"]
-      : [vehicle.offeredService];
+  const offeredServices: ServiceType[] = getVehicleServiceTypes(vehicle);
 
   const [settings, requests, ...resolved] = await Promise.all([
     getSettings(prisma),

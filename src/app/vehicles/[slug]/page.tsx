@@ -9,6 +9,10 @@ import { getCurrentUser } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { resolveEffectivePrice } from "@/server/services/pricing";
 import { searchVehicles } from "@/server/services/catalog";
+import {
+  ALL_SERVICE_TYPES,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 import { VehicleDetailClient } from "@/components/vehicle/vehicle-detail-client";
 import { VehicleCard } from "@/components/vehicle/vehicle-card";
 import { Button } from "@/components/ui/button";
@@ -130,52 +134,42 @@ export default async function VehicleDetailPage({
     );
   }
 
-  const [cities, settings, currentUser, withDriverResolved, selfDriveResolved] =
-    await Promise.all([
-      prisma.city.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, slug: true, region: true },
-      }),
-      getSettings(prisma),
-      getCurrentUser(),
-      vehicle.offeredService === "WITH_DRIVER" || vehicle.offeredService === "BOTH"
-        ? resolveEffectivePrice(
-            prisma,
-            vehicle.id,
-            vehicle.vehicleType,
-            "WITH_DRIVER"
-          )
-        : Promise.resolve(null),
-      vehicle.offeredService === "WITHOUT_DRIVER" ||
-      vehicle.offeredService === "BOTH"
-        ? resolveEffectivePrice(
-            prisma,
-            vehicle.id,
-            vehicle.vehicleType,
-            "WITHOUT_DRIVER"
-          )
-        : Promise.resolve(null),
-    ]);
+  const serviceTypes = getVehicleServiceTypes(vehicle);
 
-  const withDriverRates = withDriverResolved
-    ? {
-        hourly: Number(withDriverResolved.hourlyRate.toFixed(2)),
-        daily: Number(withDriverResolved.dailyRate.toFixed(2)),
-      }
-    : null;
-  const selfDriveRates = selfDriveResolved
-    ? {
-        hourly: Number(selfDriveResolved.hourlyRate.toFixed(2)),
-        daily: Number(selfDriveResolved.dailyRate.toFixed(2)),
-      }
-    : null;
+  const [cities, settings, currentUser, ...resolvedRates] = await Promise.all([
+    prisma.city.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, slug: true, region: true },
+    }),
+    getSettings(prisma),
+    getCurrentUser(),
+    ...ALL_SERVICE_TYPES.map((st) =>
+      serviceTypes.includes(st)
+        ? resolveEffectivePrice(prisma, vehicle.id, vehicle.vehicleType, st)
+        : Promise.resolve(null)
+    ),
+  ]);
+
+  const serviceRates = {} as Record<
+    ServiceType,
+    { hourly: number; daily: number } | null
+  >;
+  ALL_SERVICE_TYPES.forEach((st, idx) => {
+    const resolved = resolvedRates[idx];
+    serviceRates[st] = resolved
+      ? {
+          hourly: Number(resolved.hourlyRate.toFixed(2)),
+          daily: Number(resolved.dailyRate.toFixed(2)),
+        }
+      : null;
+  });
 
   const operatingCities = vehicle.driverProfile.serviceCities
     .map((sc) => sc.city.name)
     .sort();
   const homeCityName = vehicle.driverProfile.homeCity?.name ?? "Sri Lanka";
-  const lowestPrice = [withDriverRates?.daily, selfDriveRates?.daily]
+  const lowestPrice = ALL_SERVICE_TYPES.map((st) => serviceRates[st]?.daily)
     .filter((n): n is number => typeof n === "number")
     .sort((a, b) => a - b)[0];
 
@@ -217,7 +211,8 @@ export default async function VehicleDetailPage({
   };
 
   const initialServiceType =
-    sp.serviceType === "WITH_DRIVER" || sp.serviceType === "WITHOUT_DRIVER"
+    sp.serviceType &&
+    ALL_SERVICE_TYPES.includes(sp.serviceType as ServiceType)
       ? (sp.serviceType as ServiceType)
       : undefined;
 
@@ -265,8 +260,8 @@ export default async function VehicleDetailPage({
           conditions: vehicle.conditions,
           photos: vehicle.photos,
           offeredService: vehicle.offeredService,
-          withDriverRates,
-          selfDriveRates,
+          serviceTypes,
+          serviceRates,
           currency: settings.currency,
           driver: {
             displayName: vehicle.driverProfile.displayName ?? "Verified Driver",

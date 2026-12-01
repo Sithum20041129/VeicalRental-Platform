@@ -8,10 +8,18 @@ import {
   DriverTripModal,
   type DriverTripModalData,
 } from "@/components/driver/driver-trip-modal";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 
 export type DriverTripRow = DriverTripModalData;
 
-type TripTab = "all" | "active" | "completed" | "with-driver" | "self-drive";
+type TripTab =
+  | "all"
+  | "active"
+  | "completed"
+  | "with-driver"
+  | "self-drive"
+  | "airport"
+  | "wedding";
 
 export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
   const [tab, setTab] = React.useState<TripTab>("all");
@@ -32,6 +40,8 @@ export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
       "with-driver": trips.filter((t) => t.serviceType === "WITH_DRIVER").length,
       "self-drive": trips.filter((t) => t.serviceType === "WITHOUT_DRIVER")
         .length,
+      airport: trips.filter((t) => t.serviceType === "AIRPORT_TRANSFER").length,
+      wedding: trips.filter((t) => t.serviceType === "WEDDING_EVENT").length,
     };
   }, [trips]);
 
@@ -47,6 +57,10 @@ export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
         return trips.filter((t) => t.serviceType === "WITH_DRIVER");
       case "self-drive":
         return trips.filter((t) => t.serviceType === "WITHOUT_DRIVER");
+      case "airport":
+        return trips.filter((t) => t.serviceType === "AIRPORT_TRANSFER");
+      case "wedding":
+        return trips.filter((t) => t.serviceType === "WEDDING_EVENT");
       default:
         return trips;
     }
@@ -57,7 +71,9 @@ export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
     { key: "active", label: "Active", count: counts.active },
     { key: "completed", label: "Completed", count: counts.completed },
     { key: "with-driver", label: "With driver", count: counts["with-driver"] },
-    { key: "self-drive", label: "Self-drive", count: counts["self-drive"] },
+    { key: "self-drive", label: "Rent a vehicle", count: counts["self-drive"] },
+    { key: "airport", label: "Airport transfer", count: counts.airport },
+    { key: "wedding", label: "Wedding & event", count: counts.wedding },
   ];
 
   return (
@@ -147,9 +163,7 @@ export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
                       <div className="text-ink-muted">to {t.endFormatted}</div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-ink-secondary">
-                      {t.serviceType === "WITH_DRIVER"
-                        ? "With driver"
-                        : "Self-drive"}
+                      {formatServiceTypeLabel(t.serviceType)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
                       <BookingStatusBadge status={t.status} />

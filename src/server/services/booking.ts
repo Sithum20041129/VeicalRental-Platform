@@ -3,7 +3,10 @@ import Decimal from "decimal.js";
 import { Prisma, type Booking, type BookingStatus, type Role, type ServiceType } from "@prisma/client";
 import { getSettings, type DbClient } from "./settings";
 import { runTripChecks, type TripFailure } from "./availability";
-import { resolveAndCalculatePrice } from "./pricing";
+import {
+  estimateRoadDistanceKm,
+  resolveAndCalculatePrice,
+} from "./pricing";
 import { recordAuditLog } from "./audit";
 
 export class BookingRejectedError extends Error {
@@ -121,7 +124,8 @@ export async function createBooking(
   }
 
   const runTx = async (tx: Prisma.TransactionClient): Promise<Booking> => {
-    // 1. Lock vehicle row to serialize concurrent attempts
+    // 1. Lock vehicle and driver profile rows to serialize concurrent attempts
+    // across all vehicles owned by the same driver.
     const locked = await tx.$queryRaw<Array<{ id: string; driverProfileId: string }>>`
       SELECT id, "driverProfileId" FROM "Vehicle" WHERE id = ${input.vehicleId} FOR UPDATE
     `;
@@ -130,6 +134,9 @@ export async function createBooking(
         { code: "VEHICLE_UNAVAILABLE", message: "Vehicle not found." },
       ]);
     }
+    await tx.$queryRaw`
+      SELECT id FROM "DriverProfile" WHERE id = ${locked[0].driverProfileId} FOR UPDATE
+    `;
 
     const settings = await getSettings(tx);
 
@@ -163,11 +170,22 @@ export async function createBooking(
       throw new BookingRejectedError(check.failures);
     }
 
-    const vehicle = await tx.vehicle.findUniqueOrThrow({
-      where: { id: input.vehicleId },
-      select: { id: true, vehicleType: true, driverProfileId: true },
-    });
+    const [vehicle, startCity, endCity] = await Promise.all([
+      tx.vehicle.findUniqueOrThrow({
+        where: { id: input.vehicleId },
+        select: { id: true, vehicleType: true, driverProfileId: true },
+      }),
+      tx.city.findUnique({
+        where: { id: input.startCityId },
+        select: { lat: true, lng: true },
+      }),
+      tx.city.findUnique({
+        where: { id: input.endCityId },
+        select: { lat: true, lng: true },
+      }),
+    ]);
 
+    const distanceKm = estimateRoadDistanceKm(startCity, endCity);
     const price = await resolveAndCalculatePrice(tx, {
       vehicleId: vehicle.id,
       vehicleType: vehicle.vehicleType,
@@ -175,6 +193,7 @@ export async function createBooking(
       startTime: input.startTime,
       endTime: input.endTime,
       currency: settings.currency,
+      distanceKm,
     });
 
     if (!price) {

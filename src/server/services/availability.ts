@@ -1,8 +1,16 @@
 import { OfferedService, ServiceType } from "@prisma/client";
 import { addHours } from "date-fns";
 import { formatInTimeZone } from "date-fns-tz";
+import {
+  formatServiceTypeLabel,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 import { getSettings, type DbClient } from "./settings";
-import { resolveAndCalculatePrice, type PriceQuote } from "./pricing";
+import {
+  estimateRoadDistanceKm,
+  resolveAndCalculatePrice,
+  type PriceQuote,
+} from "./pricing";
 
 export type FailureCode =
   | "VEHICLE_UNAVAILABLE"
@@ -39,9 +47,15 @@ export interface TripCheckResult {
 
 export function isServiceOffered(
   offered: OfferedService,
-  requested: ServiceType
+  requested: ServiceType,
+  serviceTypes?: ServiceType[] | null
 ): boolean {
-  if (offered === "BOTH") return true;
+  if (serviceTypes && serviceTypes.length > 0) {
+    return serviceTypes.includes(requested);
+  }
+  if (offered === "BOTH") {
+    return requested === "WITH_DRIVER" || requested === "WITHOUT_DRIVER";
+  }
   return offered === requested;
 }
 
@@ -54,12 +68,13 @@ export async function findNearestFreeWindow(
   vehicleId: string,
   durationMs: number,
   searchFrom: Date,
-  bufferHours: number
+  bufferHours: number,
+  driverProfileId?: string
 ): Promise<{ startTime: Date; endTime: Date } | null> {
   const [bookings, blocks] = await Promise.all([
     db.booking.findMany({
       where: {
-        vehicleId,
+        ...(driverProfileId ? { driverProfileId } : { vehicleId }),
         status: { in: ["CONFIRMED", "IN_PROGRESS"] },
         blockedUntil: { gt: searchFrom },
       },
@@ -166,14 +181,20 @@ export async function runTripChecks(
   }
 
   // 1. Service type offered
-  if (!isServiceOffered(vehicle.offeredService, input.serviceType)) {
-    const offeredLabel =
-      vehicle.offeredService === "WITH_DRIVER" ? "With Driver" : "Self-Drive";
-    const selectedLabel =
-      input.serviceType === "WITH_DRIVER" ? "With Driver" : "Self-Drive";
+  if (
+    !isServiceOffered(
+      vehicle.offeredService,
+      input.serviceType,
+      vehicle.serviceTypes
+    )
+  ) {
+    const offeredLabels = getVehicleServiceTypes(vehicle)
+      .map((s) => formatServiceTypeLabel(s))
+      .join(", ");
+    const selectedLabel = formatServiceTypeLabel(input.serviceType);
     failures.push({
       code: "SERVICE_TYPE_MISMATCH",
-      message: `The owner of this ${vehicle.make} ${vehicle.model} only offers ${offeredLabel}. You selected ${selectedLabel}.`,
+      message: `The owner of this ${vehicle.make} ${vehicle.model} only offers ${offeredLabels}. You selected ${selectedLabel}.`,
     });
   }
 
@@ -239,17 +260,18 @@ export async function runTripChecks(
 
   if (datesValidOrder) {
     const requestedBlockedUntil = addHours(input.endTime, settings.bufferHours);
+    const driverProfileId = vehicle.driverProfileId;
 
     const [overlappingBookings, overlappingBlocks] = await Promise.all([
       db.booking.findMany({
         where: {
-          vehicleId: vehicle.id,
+          ...(driverProfileId ? { driverProfileId } : { vehicleId: vehicle.id }),
           status: { in: ["CONFIRMED", "IN_PROGRESS"] },
           startTime: { lt: requestedBlockedUntil },
           blockedUntil: { gt: input.startTime },
         },
         orderBy: { startTime: "asc" },
-        select: { startTime: true, endTime: true },
+        select: { startTime: true, endTime: true, vehicleId: true },
       }),
       db.vehicleBlock.findMany({
         where: {
@@ -263,13 +285,15 @@ export async function runTripChecks(
     ]);
 
     if (overlappingBookings.length > 0 || overlappingBlocks.length > 0) {
-      const firstConflict = overlappingBookings[0] ?? overlappingBlocks[0];
+      const bookingConflict = overlappingBookings[0];
+      const firstConflict = bookingConflict ?? overlappingBlocks[0];
       const freeSlot = await findNearestFreeWindow(
         db,
         vehicle.id,
         durationMs,
         minStart,
-        settings.bufferHours
+        settings.bufferHours,
+        driverProfileId
       );
       if (freeSlot) {
         nearestFreeWindow = {
@@ -277,10 +301,25 @@ export async function runTripChecks(
           endTime: freeSlot.endTime.toISOString(),
         };
       }
-      const conflictText = `This vehicle is already booked from ${formatShortWindowDate(
-        firstConflict.startTime,
-        settings.timezone
-      )} to ${formatShortWindowDate(firstConflict.endTime, settings.timezone)}.`;
+      const isDriverOtherVehicleConflict =
+        Boolean(bookingConflict?.vehicleId) &&
+        bookingConflict.vehicleId !== vehicle.id;
+
+      const conflictText = isDriverOtherVehicleConflict
+        ? `This driver is already on another trip from ${formatShortWindowDate(
+            firstConflict.startTime,
+            settings.timezone
+          )} to ${formatShortWindowDate(
+            firstConflict.endTime,
+            settings.timezone
+          )}, so none of their vehicles can be booked during this window.`
+        : `This vehicle is already booked from ${formatShortWindowDate(
+            firstConflict.startTime,
+            settings.timezone
+          )} to ${formatShortWindowDate(
+            firstConflict.endTime,
+            settings.timezone
+          )}.`;
 
       const suggestionText = freeSlot
         ? ` Nearest free window starts ${formatShortWindowDate(
@@ -299,6 +338,7 @@ export async function runTripChecks(
   // Pricing resolution
   let pricing: PriceQuote | null = null;
   if (datesValidOrder) {
+    const distanceKm = estimateRoadDistanceKm(startCity, endCity);
     pricing = await resolveAndCalculatePrice(db, {
       vehicleId: vehicle.id,
       vehicleType: vehicle.vehicleType,
@@ -306,6 +346,7 @@ export async function runTripChecks(
       startTime: input.startTime,
       endTime: input.endTime,
       currency: settings.currency,
+      distanceKm,
     });
 
     if (!pricing) {

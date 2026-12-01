@@ -5,6 +5,7 @@ import { requirePageAuth } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -118,8 +119,8 @@ export default async function CustomerBookingsPage({
                     {b.bookingNumber}
                   </span>
                   <BookingStatusBadge status={b.status} />
-                  <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                    {b.serviceType === "WITH_DRIVER" ? "With Driver" : "Self-Drive"}
+                  <span className="rounded bg-raised px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                    {formatServiceTypeLabel(b.serviceType)}
                   </span>
                 </div>
                 <h2 className="font-heading text-lg font-bold text-ink">

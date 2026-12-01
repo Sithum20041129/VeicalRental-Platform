@@ -1,5 +1,6 @@
 import { addHours } from "date-fns";
 import type { Prisma, ServiceType, VehicleType } from "@prisma/client";
+import { getVehicleServiceTypes } from "@/lib/services-catalog";
 import { getSettings, type DbClient } from "./settings";
 import { resolveEffectivePrice } from "./pricing";
 
@@ -30,6 +31,7 @@ export interface CatalogVehicleItem {
   hasAC: boolean;
   kmPerLiter: number;
   offeredService: "WITH_DRIVER" | "WITHOUT_DRIVER" | "BOTH";
+  serviceTypes: ServiceType[];
   coverPhoto: string;
   homeCityName: string;
   homeCitySlug: string;
@@ -38,9 +40,30 @@ export interface CatalogVehicleItem {
   yearsExperience: number;
   withDriverDailyRate: number | null;
   selfDriveDailyRate: number | null;
+  airportTransferBaseRate: number | null;
+  weddingEventPackageRate: number | null;
   lowestDailyRate: number | null;
   currency: string;
   createdAt: Date;
+}
+
+function buildServiceFilter(
+  serviceType: ServiceType
+): Prisma.VehicleWhereInput {
+  if (serviceType === "WITH_DRIVER" || serviceType === "WITHOUT_DRIVER") {
+    return {
+      OR: [
+        { serviceTypes: { has: serviceType } },
+        {
+          AND: [
+            { serviceTypes: { isEmpty: true } },
+            { offeredService: { in: [serviceType, "BOTH"] } },
+          ],
+        },
+      ],
+    };
+  }
+  return { serviceTypes: { has: serviceType } };
 }
 
 export async function searchVehicles(
@@ -57,6 +80,32 @@ export async function searchVehicles(
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(48, Math.max(1, filters.pageSize ?? 24));
 
+  const hasDateRange =
+    Boolean(filters.startTime) &&
+    Boolean(filters.endTime) &&
+    (filters.endTime?.getTime() ?? 0) > (filters.startTime?.getTime() ?? 0);
+  const blockedEnd = hasDateRange
+    ? addHours(filters.endTime!, settings.bufferHours)
+    : undefined;
+
+  const andClauses: Prisma.VehicleWhereInput[] = [];
+  if (filters.serviceType) {
+    andClauses.push(buildServiceFilter(filters.serviceType));
+  }
+  if (filters.q) {
+    andClauses.push({
+      OR: [
+        { make: { contains: filters.q, mode: "insensitive" } },
+        { model: { contains: filters.q, mode: "insensitive" } },
+        {
+          driverProfile: {
+            homeCity: { name: { contains: filters.q, mode: "insensitive" } },
+          },
+        },
+      ],
+    });
+  }
+
   const where: Prisma.VehicleWhereInput = {
     isListed: true,
     driverProfile: {
@@ -65,47 +114,32 @@ export async function searchVehicles(
       ...(filters.cityId
         ? { serviceCities: { some: { cityId: filters.cityId } } }
         : {}),
-    },
-    ...(filters.vehicleType ? { vehicleType: filters.vehicleType } : {}),
-    ...(filters.serviceType
-      ? { offeredService: { in: [filters.serviceType, "BOTH"] } }
-      : {}),
-    ...(filters.seats ? { seats: { gte: filters.seats } } : {}),
-    ...(filters.q
-      ? {
-          OR: [
-            { make: { contains: filters.q, mode: "insensitive" } },
-            { model: { contains: filters.q, mode: "insensitive" } },
-            {
-              driverProfile: {
-                homeCity: { name: { contains: filters.q, mode: "insensitive" } },
+      ...(hasDateRange && blockedEnd
+        ? {
+            bookings: {
+              none: {
+                status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+                startTime: { lt: blockedEnd },
+                blockedUntil: { gt: filters.startTime! },
               },
             },
-          ],
+          }
+        : {}),
+    },
+    ...(filters.vehicleType ? { vehicleType: filters.vehicleType } : {}),
+    ...(filters.seats ? { seats: { gte: filters.seats } } : {}),
+    ...(andClauses.length > 0 ? { AND: andClauses } : {}),
+    ...(hasDateRange
+      ? {
+          blocks: {
+            none: {
+              startTime: { lt: filters.endTime! },
+              endTime: { gt: filters.startTime! },
+            },
+          },
         }
       : {}),
   };
-
-  if (
-    filters.startTime &&
-    filters.endTime &&
-    filters.endTime > filters.startTime
-  ) {
-    const blockedEnd = addHours(filters.endTime, settings.bufferHours);
-    where.bookings = {
-      none: {
-        status: { in: ["CONFIRMED", "IN_PROGRESS"] },
-        startTime: { lt: blockedEnd },
-        blockedUntil: { gt: filters.startTime },
-      },
-    };
-    where.blocks = {
-      none: {
-        startTime: { lt: filters.endTime },
-        endTime: { gt: filters.startTime },
-      },
-    };
-  }
 
   const vehicles = await db.vehicle.findMany({
     where,
@@ -123,19 +157,22 @@ export async function searchVehicles(
   const enriched: CatalogVehicleItem[] = [];
 
   for (const v of vehicles) {
-    const offersWithDriver =
-      v.offeredService === "WITH_DRIVER" || v.offeredService === "BOTH";
-    const offersSelfDrive =
-      v.offeredService === "WITHOUT_DRIVER" || v.offeredService === "BOTH";
-
-    const [withDriverRate, selfDriveRate] = await Promise.all([
-      offersWithDriver
-        ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITH_DRIVER")
-        : Promise.resolve(null),
-      offersSelfDrive
-        ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITHOUT_DRIVER")
-        : Promise.resolve(null),
-    ]);
+    const enabledServices = getVehicleServiceTypes(v);
+    const [withDriverRate, selfDriveRate, airportRate, weddingRate] =
+      await Promise.all([
+        enabledServices.includes("WITH_DRIVER")
+          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITH_DRIVER")
+          : Promise.resolve(null),
+        enabledServices.includes("WITHOUT_DRIVER")
+          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITHOUT_DRIVER")
+          : Promise.resolve(null),
+        enabledServices.includes("AIRPORT_TRANSFER")
+          ? resolveEffectivePrice(db, v.id, v.vehicleType, "AIRPORT_TRANSFER")
+          : Promise.resolve(null),
+        enabledServices.includes("WEDDING_EVENT")
+          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WEDDING_EVENT")
+          : Promise.resolve(null),
+      ]);
 
     const withDriverDailyRate = withDriverRate
       ? Number(withDriverRate.dailyRate.toFixed(2))
@@ -143,20 +180,32 @@ export async function searchVehicles(
     const selfDriveDailyRate = selfDriveRate
       ? Number(selfDriveRate.dailyRate.toFixed(2))
       : null;
+    const airportTransferBaseRate = airportRate
+      ? Number(airportRate.dailyRate.toFixed(2))
+      : null;
+    const weddingEventPackageRate = weddingRate
+      ? Number(weddingRate.dailyRate.toFixed(2))
+      : null;
 
-    const availableRates = [withDriverDailyRate, selfDriveDailyRate].filter(
-      (r): r is number => r !== null
-    );
+    const availableRates = [
+      withDriverDailyRate,
+      selfDriveDailyRate,
+      airportTransferBaseRate,
+      weddingEventPackageRate,
+    ].filter((r): r is number => r !== null);
     const lowestDailyRate =
       availableRates.length > 0 ? Math.min(...availableRates) : null;
 
-    // Price range filter based on selected service or lowest available daily rate
     const filterRate =
       filters.serviceType === "WITH_DRIVER"
         ? withDriverDailyRate
         : filters.serviceType === "WITHOUT_DRIVER"
-        ? selfDriveDailyRate
-        : lowestDailyRate;
+          ? selfDriveDailyRate
+          : filters.serviceType === "AIRPORT_TRANSFER"
+            ? airportTransferBaseRate
+            : filters.serviceType === "WEDDING_EVENT"
+              ? weddingEventPackageRate
+              : lowestDailyRate;
 
     if (filters.minPrice !== undefined) {
       if (filterRate === null || filterRate < filters.minPrice) continue;
@@ -177,6 +226,7 @@ export async function searchVehicles(
       hasAC: v.hasAC,
       kmPerLiter: v.kmPerLiter,
       offeredService: v.offeredService,
+      serviceTypes: enabledServices,
       coverPhoto: v.photos[0] ?? "/images/car-placeholder.svg",
       homeCityName: v.driverProfile.homeCity?.name ?? "Sri Lanka",
       homeCitySlug: v.driverProfile.homeCity?.slug ?? "colombo",
@@ -187,40 +237,41 @@ export async function searchVehicles(
       yearsExperience: v.driverProfile.yearsExperience ?? 0,
       withDriverDailyRate,
       selfDriveDailyRate,
+      airportTransferBaseRate,
+      weddingEventPackageRate,
       lowestDailyRate,
       currency: settings.currency,
       createdAt: v.createdAt,
     });
   }
 
-  const sort = filters.sort ?? "recommended";
+  // Sort
+  const sortMode = filters.sort ?? "recommended";
   enriched.sort((a, b) => {
-    if (sort === "price_asc") {
-      return (
-        (a.lowestDailyRate ?? Number.MAX_SAFE_INTEGER) -
-        (b.lowestDailyRate ?? Number.MAX_SAFE_INTEGER)
-      );
+    if (sortMode === "price_asc") {
+      return (a.lowestDailyRate ?? Infinity) - (b.lowestDailyRate ?? Infinity);
     }
-    if (sort === "price_desc") {
+    if (sortMode === "price_desc") {
       return (b.lowestDailyRate ?? 0) - (a.lowestDailyRate ?? 0);
     }
-    if (sort === "newest") {
+    if (sortMode === "newest") {
       return b.createdAt.getTime() - a.createdAt.getTime();
     }
-    // recommended: experience desc, then price asc
-    if (b.yearsExperience !== a.yearsExperience) {
-      return b.yearsExperience - a.yearsExperience;
-    }
-    return (
-      (a.lowestDailyRate ?? Number.MAX_SAFE_INTEGER) -
-      (b.lowestDailyRate ?? Number.MAX_SAFE_INTEGER)
-    );
+    const expDiff = b.yearsExperience - a.yearsExperience;
+    if (expDiff !== 0) return expDiff;
+    return (a.lowestDailyRate ?? Infinity) - (b.lowestDailyRate ?? Infinity);
   });
 
   const total = enriched.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const startIdx = (page - 1) * pageSize;
-  const items = enriched.slice(startIdx, startIdx + pageSize);
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
 
-  return { items, total, page, pageSize, totalPages };
+  return {
+    items: enriched.slice(start, start + pageSize),
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+  };
 }

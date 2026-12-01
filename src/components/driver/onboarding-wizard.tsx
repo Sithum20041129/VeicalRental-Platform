@@ -149,14 +149,24 @@ export function OnboardingWizard({
       );
     const wd = findRate("WITH_DRIVER");
     const sd = findRate("WITHOUT_DRIVER");
+    const at = findRate("AIRPORT_TRANSFER");
+    const we = findRate("WEDDING_EVENT");
     return {
       WITH_DRIVER: {
-        hourly: String(wd?.hourlyRate ?? 2000),
-        daily: String(wd?.dailyRate ?? 16000),
+        hourly: String(wd?.hourlyRate ?? 7),
+        daily: String(wd?.dailyRate ?? 65),
       },
       WITHOUT_DRIVER: {
-        hourly: String(sd?.hourlyRate ?? 1500),
-        daily: String(sd?.dailyRate ?? 12000),
+        hourly: String(sd?.hourlyRate ?? 5),
+        daily: String(sd?.dailyRate ?? 45),
+      },
+      AIRPORT_TRANSFER: {
+        hourly: String(at?.hourlyRate ?? 0.35),
+        daily: String(at?.dailyRate ?? 18),
+      },
+      WEDDING_EVENT: {
+        hourly: String(we?.hourlyRate ?? 14),
+        daily: String(we?.dailyRate ?? 95),
       },
     };
   });

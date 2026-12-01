@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import type { OfferedService, VehicleType } from "@prisma/client";
+import type { OfferedService, ServiceType, VehicleType } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -10,6 +10,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImageUploader } from "@/components/ui/image-uploader";
 import { useToast } from "@/components/ui/toast";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
+import {
+  ALL_SERVICE_TYPES,
+  PLATFORM_SERVICES,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 import {
   createDriverVehicleAction,
   updateDriverVehicleAction,
@@ -35,6 +40,7 @@ export interface DriverVehicleFormModel {
   conditions: string;
   photos: string[];
   offeredService: OfferedService;
+  serviceTypes: ServiceType[];
 }
 
 export function EditVehicleForm({
@@ -53,23 +59,23 @@ export function EditVehicleForm({
   const router = useRouter();
   const { toast } = useToast();
 
-  const withDriverHolder = !policy.WITH_DRIVER
-    ? otherVehicles.find((v) =>
-        offersServiceType(v.offeredService, "WITH_DRIVER")
-      )
-    : undefined;
-  const selfDriveHolder = !policy.WITHOUT_DRIVER
-    ? otherVehicles.find((v) =>
-        offersServiceType(v.offeredService, "WITHOUT_DRIVER")
-      )
-    : undefined;
+  const lockedHolders = React.useMemo(() => {
+    const map: Partial<Record<ServiceType, SiblingVehicleServiceInfo>> = {};
+    for (const st of ALL_SERVICE_TYPES) {
+      if (!policy[st]) {
+        const holder = otherVehicles.find((v) => offersServiceType(v, st));
+        if (holder) map[st] = holder;
+      }
+    }
+    return map;
+  }, [policy, otherVehicles]);
 
-  const defaultWithDriver = vehicle
-    ? offersServiceType(vehicle.offeredService, "WITH_DRIVER")
-    : !withDriverHolder;
-  const defaultSelfDrive = vehicle
-    ? offersServiceType(vehicle.offeredService, "WITHOUT_DRIVER")
-    : !selfDriveHolder && Boolean(withDriverHolder);
+  const initialServices = React.useMemo<ServiceType[]>(() => {
+    if (vehicle) return getVehicleServiceTypes(vehicle);
+    const unlocked = ALL_SERVICE_TYPES.filter((st) => !lockedHolders[st]);
+    if (unlocked.includes("WITHOUT_DRIVER")) return ["WITHOUT_DRIVER"];
+    return unlocked.slice(0, 1);
+  }, [vehicle, lockedHolders]);
 
   const [make, setMake] = React.useState(vehicle?.make ?? "");
   const [model, setModel] = React.useState(vehicle?.model ?? "");
@@ -95,21 +101,20 @@ export function EditVehicleForm({
   );
   const [conditions, setConditions] = React.useState(vehicle?.conditions ?? "");
   const [photos, setPhotos] = React.useState<string[]>(vehicle?.photos ?? []);
-  const [offerWithDriver, setOfferWithDriver] = React.useState(defaultWithDriver);
-  const [offerSelfDrive, setOfferSelfDrive] = React.useState(defaultSelfDrive);
+  const [selectedServices, setSelectedServices] =
+    React.useState<ServiceType[]>(initialServices);
   const [saving, setSaving] = React.useState(false);
 
-  function resolveOfferedService(): OfferedService | null {
-    if (offerWithDriver && offerSelfDrive) return "BOTH";
-    if (offerWithDriver) return "WITH_DRIVER";
-    if (offerSelfDrive) return "WITHOUT_DRIVER";
-    return null;
+  function toggleService(st: ServiceType) {
+    if (lockedHolders[st]) return;
+    setSelectedServices((prev) =>
+      prev.includes(st) ? prev.filter((item) => item !== st) : [...prev, st]
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const offeredService = resolveOfferedService();
-    if (!offeredService) {
+    if (selectedServices.length === 0) {
       toast("Select at least one service for this vehicle.", "error");
       return;
     }
@@ -127,7 +132,7 @@ export function EditVehicleForm({
       description,
       conditions,
       photos,
-      offeredService,
+      serviceTypes: selectedServices,
     };
 
     setSaving(true);
@@ -155,71 +160,55 @@ export function EditVehicleForm({
 
   const formBody = (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
+      <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
         <div>
           <p className="text-sm font-medium text-ink">
             Available services for this vehicle
           </p>
           <p className="text-xs text-ink-secondary">
-            Select which services customers can book on this vehicle.
+            Choose which platform services this vehicle offers. Pricing models
+            are automatically matched to each service.
           </p>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label
-            className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
-              withDriverHolder
-                ? "cursor-not-allowed border-border bg-raised/50 opacity-70"
-                : offerWithDriver
-                  ? "cursor-pointer border-primary bg-card"
-                  : "cursor-pointer border-border bg-card"
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={offerWithDriver}
-              disabled={Boolean(withDriverHolder)}
-              onChange={(e) => setOfferWithDriver(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-primary"
-            />
-            <div>
-              <div className="font-medium text-ink">With driver</div>
-              <div className="text-xs text-ink-secondary">
-                {withDriverHolder
-                  ? `Locked — 1 vehicle per driver (active on ${withDriverHolder.year} ${withDriverHolder.make} ${withDriverHolder.model} · ${withDriverHolder.licensePlate})`
-                  : policy.WITH_DRIVER
-                    ? "Allowed on multiple vehicles"
-                    : "Allowed on 1 vehicle per driver"}
-              </div>
-            </div>
-          </label>
-
-          <label
-            className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
-              selfDriveHolder
-                ? "cursor-not-allowed border-border bg-raised/50 opacity-70"
-                : offerSelfDrive
-                  ? "cursor-pointer border-primary bg-card"
-                  : "cursor-pointer border-border bg-card"
-            }`}
-          >
-            <input
-              type="checkbox"
-              checked={offerSelfDrive}
-              disabled={Boolean(selfDriveHolder)}
-              onChange={(e) => setOfferSelfDrive(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-primary"
-            />
-            <div>
-              <div className="font-medium text-ink">Self-drive</div>
-              <div className="text-xs text-ink-secondary">
-                {selfDriveHolder
-                  ? `Locked — 1 vehicle per driver (active on ${selfDriveHolder.year} ${selfDriveHolder.make} ${selfDriveHolder.model} · ${selfDriveHolder.licensePlate})`
-                  : policy.WITHOUT_DRIVER
-                    ? "Allowed on multiple vehicles"
-                    : "Allowed on 1 vehicle per driver"}
-              </div>
-            </div>
-          </label>
+          {ALL_SERVICE_TYPES.map((st) => {
+            const def = PLATFORM_SERVICES[st];
+            const holder = lockedHolders[st];
+            const checked = selectedServices.includes(st);
+            return (
+              <label
+                key={st}
+                className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${
+                  holder
+                    ? "cursor-not-allowed border-border bg-raised/50 opacity-70"
+                    : checked
+                      ? "cursor-pointer border-primary bg-card"
+                      : "cursor-pointer border-border bg-card"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  disabled={Boolean(holder)}
+                  onChange={() => toggleService(st)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <div className="min-w-0">
+                  <div className="font-medium text-ink">{def.title}</div>
+                  <div className="text-xs text-ink-muted">
+                    {def.pricingModelName}
+                  </div>
+                  <div className="mt-0.5 text-xs text-ink-secondary">
+                    {holder
+                      ? `Locked — 1 vehicle per driver (active on ${holder.year} ${holder.make} ${holder.model} · ${holder.licensePlate})`
+                      : policy[st]
+                        ? "Allowed on multiple vehicles"
+                        : "Allowed on 1 vehicle per driver"}
+                  </div>
+                </div>
+              </label>
+            );
+          })}
         </div>
       </div>
 

@@ -66,25 +66,9 @@ export const citySchema = z.object({
   isActive: z.boolean().default(true),
 });
 
-export const siteServiceSchema = z.object({
-  title: z.string().trim().min(2, "Title is required").max(40),
-  description: z.string().trim().min(2, "Description is required").max(120),
-  href: z
-    .string()
-    .trim()
-    .min(1, "Link path is required")
-    .max(120)
-    .refine((val) => val.startsWith("/"), {
-      message: "Link path must start with /",
-    }),
-  isActive: z.boolean().default(true),
-  serviceType: z
-    .enum(["WITH_DRIVER", "WITHOUT_DRIVER", "GENERAL"])
-    .default("GENERAL"),
-  allowMultipleVehicles: z.boolean().default(true),
-});
-
 export const serviceVehiclePolicySchema = z.object({
   WITH_DRIVER: z.boolean(),
   WITHOUT_DRIVER: z.boolean(),
+  AIRPORT_TRANSFER: z.boolean(),
+  WEDDING_EVENT: z.boolean(),
 });

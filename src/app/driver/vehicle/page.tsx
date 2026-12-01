@@ -38,6 +38,7 @@ export default async function DriverVehiclePage() {
         conditions: v.conditions,
         photos: v.photos,
         offeredService: v.offeredService,
+        serviceTypes: v.serviceTypes,
         isListed: v.isListed,
       }))}
     />

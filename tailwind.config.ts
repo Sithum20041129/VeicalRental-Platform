@@ -10,34 +10,45 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        brand: {
+          DEFAULT: "#F5B700",
+          hover: "#E0A600",
+          soft: "#FEF6D8",
+          foreground: "#141923",
+        },
+        charcoal: {
+          DEFAULT: "#141923",
+          deep: "#0D1118",
+          muted: "#1E2533",
+        },
         primary: {
-          DEFAULT: "#0F5C5C",
-          hover: "#0B4646",
+          DEFAULT: "#B45309",
+          hover: "#92400E",
           foreground: "#FFFFFF",
         },
         cta: {
-          DEFAULT: "#0F5C5C",
-          hover: "#0B4646",
-          foreground: "#FFFFFF",
+          DEFAULT: "#F5B700",
+          hover: "#E0A600",
+          foreground: "#141923",
         },
         warning: {
           DEFAULT: "#B45309",
-          bg: "#FEF8EC",
-          border: "#E9D2A6",
+          bg: "#FEF6D8",
+          border: "#F3D67B",
         },
         danger: {
           DEFAULT: "#DC2626",
           bg: "#FEF2F2",
         },
-        surface: "#F7F4EE",
-        card: "#FDFBF7",
-        raised: "#EFE9DF",
+        surface: "#F8F9FB",
+        card: "#FFFFFF",
+        raised: "#F1F3F6",
         ink: {
-          DEFAULT: "#1F1B16",
-          secondary: "#5E554A",
-          muted: "#7B7266",
+          DEFAULT: "#111827",
+          secondary: "#4B5563",
+          muted: "#6B7280",
         },
-        border: "#E5DFD4",
+        border: "#E5E7EB",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],

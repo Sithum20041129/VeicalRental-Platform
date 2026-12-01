@@ -9,6 +9,10 @@ import { formatBusinessDateTime } from "@/lib/time";
 import { Card, CardContent } from "@/components/ui/card";
 import { ListingToggle } from "@/components/driver/listing-toggle";
 import { DriverOverviewTrips } from "@/components/driver/driver-overview-trips";
+import {
+  formatServiceTypeLabel,
+  getVehicleServiceTypes,
+} from "@/lib/services-catalog";
 import type { DriverTripModalData } from "@/components/driver/driver-trip-modal";
 
 export const dynamic = "force-dynamic";
@@ -162,11 +166,9 @@ export default async function DriverDashboardPage() {
                 </p>
                 <p className="mt-0.5 font-mono text-xs text-ink-muted">
                   {v.licensePlate} ·{" "}
-                  {v.offeredService === "BOTH"
-                    ? "With driver & Self-drive"
-                    : v.offeredService === "WITH_DRIVER"
-                      ? "With driver"
-                      : "Self-drive"}
+                  {getVehicleServiceTypes(v)
+                    .map(formatServiceTypeLabel)
+                    .join(", ")}
                 </p>
               </div>
               <ListingToggle vehicleId={v.id} initialListed={v.isListed} />

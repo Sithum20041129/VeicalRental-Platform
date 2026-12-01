@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CityCombobox, type CityOption } from "@/components/ui/city-combobox";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
+import { PLATFORM_SERVICES_LIST } from "@/lib/services-catalog";
 import type { VehicleType } from "@prisma/client";
 
 const VEHICLE_TYPES: VehicleType[] = [
@@ -59,8 +60,10 @@ export function CatalogFilters({ cities }: { cities: CityOption[] }) {
         <div className="grid grid-cols-1 gap-1.5">
           {[
             { value: "", label: "All services" },
-            { value: "WITH_DRIVER", label: "With a driver" },
-            { value: "WITHOUT_DRIVER", label: "Drive it myself" },
+            ...PLATFORM_SERVICES_LIST.map((s) => ({
+              value: s.type,
+              label: s.title,
+            })),
           ].map((opt) => (
             <button
               key={opt.value || "all"}
@@ -68,8 +71,8 @@ export function CatalogFilters({ cities }: { cities: CityOption[] }) {
               onClick={() => updateParam({ serviceType: opt.value || null })}
               className={`rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors ${
                 serviceType === opt.value
-                  ? "border-primary bg-blue-50 font-semibold text-primary"
-                  : "border-border bg-white text-ink hover:bg-slate-50"
+                  ? "border-brand bg-brand-soft font-semibold text-ink"
+                  : "border-border bg-card text-ink hover:bg-raised"
               }`}
             >
               {opt.label}

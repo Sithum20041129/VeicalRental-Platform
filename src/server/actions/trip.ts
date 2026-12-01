@@ -39,6 +39,9 @@ export interface SerializedPriceQuote {
   smartCapped: boolean;
   rateSource: "DRIVER" | "GLOBAL";
   currency: string;
+  distanceKm?: number;
+  roadDistanceFee?: number;
+  formulaNote?: string;
 }
 
 export interface TripCheckResponse {
@@ -152,6 +155,11 @@ export async function checkTripAction(
             smartCapped: result.pricing.smartCapped,
             rateSource: result.pricing.rateSource,
             currency: result.pricing.currency,
+            distanceKm: result.pricing.distanceKm,
+            roadDistanceFee: result.pricing.roadDistanceFee
+              ? Number(result.pricing.roadDistanceFee.toFixed(2))
+              : undefined,
+            formulaNote: result.pricing.formulaNote,
           }
         : null,
       recommendations,

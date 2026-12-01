@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/money";
 import { formatVehicleType } from "@/lib/utils";
+import { ALL_SERVICE_TYPES, PLATFORM_SERVICES } from "@/lib/services-catalog";
 import type { CityOption } from "@/components/ui/city-combobox";
 
 export interface VehicleDetailData {
@@ -36,8 +37,8 @@ export interface VehicleDetailData {
   conditions: string;
   photos: string[];
   offeredService: OfferedService;
-  withDriverRates: { hourly: number; daily: number } | null;
-  selfDriveRates: { hourly: number; daily: number } | null;
+  serviceTypes: ServiceType[];
+  serviceRates: Record<ServiceType, { hourly: number; daily: number } | null>;
   currency: string;
   driver: {
     displayName: string;
@@ -74,20 +75,19 @@ export function VehicleDetailClient({
     endTime?: string;
   };
 }) {
+  const offeredTypes =
+    vehicle.serviceTypes.length > 0 ? vehicle.serviceTypes : (["WITH_DRIVER"] as ServiceType[]);
+
   const initialService: ServiceType =
-    initialTrip?.serviceType ??
-    (vehicle.offeredService === "WITHOUT_DRIVER"
-      ? "WITHOUT_DRIVER"
-      : "WITH_DRIVER");
+    initialTrip?.serviceType && offeredTypes.includes(initialTrip.serviceType)
+      ? initialTrip.serviceType
+      : offeredTypes[0];
 
   const [activeService, setActiveService] =
     React.useState<ServiceType>(initialService);
 
   const vehicleName = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
-  const lowestDaily = [
-    vehicle.withDriverRates?.daily,
-    vehicle.selfDriveRates?.daily,
-  ]
+  const lowestDaily = ALL_SERVICE_TYPES.map((st) => vehicle.serviceRates[st]?.daily)
     .filter((n): n is number => typeof n === "number")
     .sort((a, b) => a - b)[0];
 
@@ -174,44 +174,52 @@ export function VehicleDetailClient({
           </div>
 
           {/* Pricing table (VEH-04) */}
-          <div className="rounded-2xl border border-border bg-white p-5">
-            <h2 className="font-heading text-lg font-bold text-ink">Rates</h2>
+          <div className="rounded-2xl border border-border bg-card p-5">
+            <h2 className="font-heading text-lg font-semibold text-ink">
+              Services &amp; rates
+            </h2>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {vehicle.withDriverRates && (
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                    With Driver
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-ink">
-                    {formatCurrency(vehicle.withDriverRates.daily, vehicle.currency)}{" "}
-                    <span className="text-xs font-normal text-slate-500">/ day</span>
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Hourly: {formatCurrency(vehicle.withDriverRates.hourly, vehicle.currency)}
-                    /hr
-                  </p>
-                </div>
-              )}
-              {vehicle.selfDriveRates && (
-                <div className="rounded-xl border border-border bg-surface p-3.5">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-cta">
-                    Self-Drive
-                  </p>
-                  <p className="mt-1 text-lg font-extrabold text-ink">
-                    {formatCurrency(vehicle.selfDriveRates.daily, vehicle.currency)}{" "}
-                    <span className="text-xs font-normal text-slate-500">/ day</span>
-                  </p>
-                  <p className="text-xs text-slate-600">
-                    Hourly: {formatCurrency(vehicle.selfDriveRates.hourly, vehicle.currency)}
-                    /hr
-                  </p>
-                </div>
-              )}
+              {offeredTypes.map((st) => {
+                const rates = vehicle.serviceRates[st];
+                const def = PLATFORM_SERVICES[st];
+                if (!rates || !def) return null;
+                const isSelected = activeService === st;
+                return (
+                  <div
+                    key={st}
+                    className={`rounded-xl border p-3.5 ${
+                      isSelected
+                        ? "border-primary bg-primary/5"
+                        : "border-border bg-surface"
+                    }`}
+                  >
+                    <p className="text-xs font-semibold text-primary">
+                      {def.title}
+                    </p>
+                    <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
+                      {formatCurrency(rates.daily, vehicle.currency)}{" "}
+                      <span className="font-sans text-xs font-normal text-ink-muted">
+                        {def.primaryRateUnit}
+                      </span>
+                    </p>
+                    <p className="text-xs text-ink-secondary">
+                      {def.secondaryRateLabel}:{" "}
+                      <span className="font-mono tabular-nums">
+                        {formatCurrency(rates.hourly, vehicle.currency)}
+                        {def.secondaryRateUnit}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink-muted">
+                      {def.pricingModelName}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* Progressive disclosure: Driver card appears when With Driver is active (VEH-05) */}
-          {activeService === "WITH_DRIVER" && (
+          {/* Progressive disclosure: Driver card appears for chauffeur-led services (VEH-05) */}
+          {activeService !== "WITHOUT_DRIVER" && (
             <DriverCard
               displayName={vehicle.driver.displayName}
               age={vehicle.driver.age}

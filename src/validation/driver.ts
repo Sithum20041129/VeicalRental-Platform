@@ -101,5 +101,7 @@ export const pricingRequestSchema = z.object({
 });
 
 export const driverVehicleSchema = onboardingStep3Schema.extend({
-  offeredService: z.nativeEnum(OfferedService),
+  serviceTypes: z
+    .array(z.nativeEnum(ServiceType))
+    .min(1, "Select at least one service for this vehicle"),
 });

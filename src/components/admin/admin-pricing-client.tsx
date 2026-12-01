@@ -13,6 +13,10 @@ import { useToast } from "@/components/ui/toast";
 import { formatCurrency } from "@/lib/money";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
 import {
+  ALL_SERVICE_TYPES,
+  PLATFORM_SERVICES,
+} from "@/lib/services-catalog";
+import {
   saveGlobalPricingAction,
   setDriverPricingAction,
   removeDriverPricingAction,
@@ -91,7 +95,7 @@ export function AdminPricingClient({
     () => {
       const m: Record<string, { hourly: string; daily: string }> = {};
       for (const vt of VEHICLE_TYPES) {
-        for (const st of ["WITH_DRIVER", "WITHOUT_DRIVER"] as ServiceType[]) {
+        for (const st of ALL_SERVICE_TYPES) {
           const found = matrix.find(
             (c) => c.vehicleType === vt && c.serviceType === st
           );
@@ -148,14 +152,19 @@ export function AdminPricingClient({
       dailyRate: number;
     }> = [];
     for (const vt of VEHICLE_TYPES) {
-      for (const st of ["WITH_DRIVER", "WITHOUT_DRIVER"] as ServiceType[]) {
+      for (const st of ALL_SERVICE_TYPES) {
         const cell = grid[`${vt}:${st}`];
-        items.push({
-          vehicleType: vt,
-          serviceType: st,
-          hourlyRate: Number(cell.hourly),
-          dailyRate: Number(cell.daily),
-        });
+        if (!cell) continue;
+        const hourlyRate = Number(cell.hourly);
+        const dailyRate = Number(cell.daily);
+        if (hourlyRate > 0 && dailyRate > 0) {
+          items.push({
+            vehicleType: vt,
+            serviceType: st,
+            hourlyRate,
+            dailyRate,
+          });
+        }
       }
     }
     const res = await saveGlobalPricingAction({ items });
@@ -264,93 +273,71 @@ export function AdminPricingClient({
 
       {tab === "global" && (
         <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Standard Company Rates ({currency})</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-bold uppercase text-slate-500">
-                    <th className="py-2 pr-4">Vehicle Type</th>
-                    <th className="py-2 pr-4">With Driver (Hourly / Daily)</th>
-                    <th className="py-2">Self-Drive (Hourly / Daily)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {VEHICLE_TYPES.map((vt) => (
-                    <tr key={vt}>
-                      <td className="py-3 pr-4 font-bold text-ink">
-                        {VEHICLE_TYPE_LABELS[vt]}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            min={1}
-                            aria-label={`${vt} With Driver hourly`}
-                            value={grid[`${vt}:WITH_DRIVER`].hourly}
-                            onChange={(e) =>
-                              updateCell(vt, "WITH_DRIVER", "hourly", e.target.value)
-                            }
-                            className="w-28"
-                          />
-                          <Input
-                            type="number"
-                            min={1}
-                            aria-label={`${vt} With Driver daily`}
-                            value={grid[`${vt}:WITH_DRIVER`].daily}
-                            onChange={(e) =>
-                              updateCell(vt, "WITH_DRIVER", "daily", e.target.value)
-                            }
-                            className="w-32"
-                          />
-                        </div>
-                      </td>
-                      <td className="py-3">
-                        <div className="flex gap-2">
-                          <Input
-                            type="number"
-                            min={1}
-                            aria-label={`${vt} Self-Drive hourly`}
-                            value={grid[`${vt}:WITHOUT_DRIVER`].hourly}
-                            onChange={(e) =>
-                              updateCell(
-                                vt,
-                                "WITHOUT_DRIVER",
-                                "hourly",
-                                e.target.value
-                              )
-                            }
-                            className="w-28"
-                          />
-                          <Input
-                            type="number"
-                            min={1}
-                            aria-label={`${vt} Self-Drive daily`}
-                            value={grid[`${vt}:WITHOUT_DRIVER`].daily}
-                            onChange={(e) =>
-                              updateCell(
-                                vt,
-                                "WITHOUT_DRIVER",
-                                "daily",
-                                e.target.value
-                              )
-                            }
-                            className="w-32"
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
+          {ALL_SERVICE_TYPES.map((st) => {
+            const def = PLATFORM_SERVICES[st];
+            return (
+              <Card key={st}>
+                <CardHeader>
+                  <CardTitle>
+                    {def.title} — Standard Rates ({currency})
+                  </CardTitle>
+                  <p className="mt-1 text-xs text-ink-secondary">
+                    {def.pricingModelName}: {def.pricingFormulaDescription}
+                  </p>
+                </CardHeader>
+                <CardContent className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs font-medium text-ink-secondary">
+                        <th className="py-2 pr-4">Vehicle type</th>
+                        <th className="py-2 pr-4">{def.primaryRateLabel}</th>
+                        <th className="py-2">{def.secondaryRateLabel}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {VEHICLE_TYPES.map((vt) => (
+                        <tr key={`${vt}:${st}`}>
+                          <td className="py-3 pr-4 font-medium text-ink">
+                            {VEHICLE_TYPE_LABELS[vt]}
+                          </td>
+                          <td className="py-3 pr-4">
+                            <Input
+                              type="number"
+                              min={0.01}
+                              step="0.01"
+                              aria-label={`${vt} ${def.title} ${def.primaryRateLabel}`}
+                              value={grid[`${vt}:${st}`]?.daily ?? "0"}
+                              onChange={(e) =>
+                                updateCell(vt, st, "daily", e.target.value)
+                              }
+                              className="w-36 font-mono"
+                            />
+                          </td>
+                          <td className="py-3">
+                            <Input
+                              type="number"
+                              min={0.01}
+                              step="0.01"
+                              aria-label={`${vt} ${def.title} ${def.secondaryRateLabel}`}
+                              value={grid[`${vt}:${st}`]?.hourly ?? "0"}
+                              onChange={(e) =>
+                                updateCell(vt, st, "hourly", e.target.value)
+                              }
+                              className="w-36 font-mono"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            );
+          })}
 
           {dirtyMatrix && (
-            <div className="sticky bottom-4 flex items-center justify-between rounded-2xl border border-blue-300 bg-blue-50 px-5 py-3 shadow-lg">
-              <p className="text-sm font-semibold text-primary">
+            <div className="sticky bottom-4 flex items-center justify-between rounded-2xl border border-primary/30 bg-card px-5 py-3 shadow-lg">
+              <p className="text-sm font-medium text-ink">
                 You have unsaved changes to the global pricing matrix.
               </p>
               <Button
@@ -402,28 +389,34 @@ export function AdminPricingClient({
                       setOvServiceType(e.target.value as ServiceType)
                     }
                   >
-                    <option value="WITH_DRIVER">With Driver</option>
-                    <option value="WITHOUT_DRIVER">Self-Drive</option>
+                    {ALL_SERVICE_TYPES.map((st) => (
+                      <option key={st} value={st}>
+                        {PLATFORM_SERVICES[st].title}
+                      </option>
+                    ))}
                   </Select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold">
-                    Hourly / Daily
+                  <label className="mb-1 block text-xs font-medium">
+                    {PLATFORM_SERVICES[ovServiceType].secondaryRateLabel} /{" "}
+                    {PLATFORM_SERVICES[ovServiceType].primaryRateLabel}
                   </label>
                   <div className="flex gap-1.5">
                     <Input
                       type="number"
-                      min={1}
+                      min={0.01}
+                      step="0.01"
                       value={ovHourly}
                       onChange={(e) => setOvHourly(e.target.value)}
-                      placeholder="Hr"
+                      placeholder={PLATFORM_SERVICES[ovServiceType].secondaryRateLabel}
                     />
                     <Input
                       type="number"
-                      min={1}
+                      min={0.01}
+                      step="0.01"
                       value={ovDaily}
                       onChange={(e) => setOvDaily(e.target.value)}
-                      placeholder="Day"
+                      placeholder={PLATFORM_SERVICES[ovServiceType].primaryRateLabel}
                     />
                   </div>
                 </div>
@@ -454,10 +447,12 @@ export function AdminPricingClient({
                         <p className="font-bold text-ink text-sm">
                           {o.vehicleName} · {o.driverName}
                         </p>
-                        <p className="text-xs text-slate-600">
-                          {o.serviceType} ·{" "}
-                          {formatCurrency(o.dailyRate, currency)}/day ·{" "}
-                          {formatCurrency(o.hourlyRate, currency)}/hr (set by{" "}
+                        <p className="text-xs text-ink-secondary">
+                          {PLATFORM_SERVICES[o.serviceType].title} ·{" "}
+                          {formatCurrency(o.dailyRate, currency)}
+                          {PLATFORM_SERVICES[o.serviceType].primaryRateUnit} ·{" "}
+                          {formatCurrency(o.hourlyRate, currency)}
+                          {PLATFORM_SERVICES[o.serviceType].secondaryRateUnit} (set by{" "}
                           {o.setBy})
                         </p>
                       </div>
@@ -509,11 +504,8 @@ export function AdminPricingClient({
                         <h3 className="font-heading text-lg font-bold text-ink">
                           {req.driverName} — {req.vehicleName}
                         </h3>
-                        <p className="text-xs text-slate-500">
-                          {req.serviceType === "WITH_DRIVER"
-                            ? "With Driver"
-                            : "Self-Drive"}{" "}
-                          · Requested{" "}
+                        <p className="text-xs text-ink-muted">
+                          {PLATFORM_SERVICES[req.serviceType].title} · Requested{" "}
                           {new Date(req.requestedAt).toLocaleDateString()}
                         </p>
                       </div>
@@ -535,40 +527,48 @@ export function AdminPricingClient({
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 rounded-xl bg-surface p-3.5 text-sm">
                       <div>
-                        <p className="text-xs text-slate-500">Current rate</p>
-                        <p className="font-semibold text-ink">
-                          {formatCurrency(req.currentDaily, currency)}/day ·{" "}
-                          {formatCurrency(req.currentHourly, currency)}/hr
+                        <p className="text-xs text-ink-muted">Current rate</p>
+                        <p className="font-mono font-medium text-ink">
+                          {formatCurrency(req.currentDaily, currency)}
+                          {PLATFORM_SERVICES[req.serviceType].primaryRateUnit} ·{" "}
+                          {formatCurrency(req.currentHourly, currency)}
+                          {PLATFORM_SERVICES[req.serviceType].secondaryRateUnit}
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs text-slate-500">Requested rate</p>
-                        <p className="font-extrabold text-primary">
-                          {formatCurrency(req.requestedDaily, currency)}/day ·{" "}
-                          {formatCurrency(req.requestedHourly, currency)}/hr
+                        <p className="text-xs text-ink-muted">Requested rate</p>
+                        <p className="font-mono font-medium text-primary">
+                          {formatCurrency(req.requestedDaily, currency)}
+                          {PLATFORM_SERVICES[req.serviceType].primaryRateUnit} ·{" "}
+                          {formatCurrency(req.requestedHourly, currency)}
+                          {PLATFORM_SERVICES[req.serviceType].secondaryRateUnit}
                         </p>
                       </div>
                     </div>
 
                     {editingReqId === req.id && (
-                      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-blue-200 bg-blue-50/40 p-3">
+                      <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-surface p-3">
                         <div>
-                          <label className="mb-1 block text-xs font-semibold">
-                            Adjusted Hourly
+                          <label className="mb-1 block text-xs font-medium">
+                            Adjusted {PLATFORM_SERVICES[req.serviceType].secondaryRateLabel}
                           </label>
                           <Input
                             type="number"
+                            min={0.01}
+                            step="0.01"
                             value={editHourly}
                             onChange={(e) => setEditHourly(e.target.value)}
                             className="w-32"
                           />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-semibold">
-                            Adjusted Daily
+                          <label className="mb-1 block text-xs font-medium">
+                            Adjusted {PLATFORM_SERVICES[req.serviceType].primaryRateLabel}
                           </label>
                           <Input
                             type="number"
+                            min={0.01}
+                            step="0.01"
                             value={editDaily}
                             onChange={(e) => setEditDaily(e.target.value)}
                             className="w-32"

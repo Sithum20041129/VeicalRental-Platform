@@ -6,6 +6,7 @@ import { requirePageRole } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DriverTripActions } from "@/components/driver/trip-actions";
@@ -107,9 +108,7 @@ export default async function DriverTripDetailPage({
             <div className="flex justify-between">
               <span className="text-slate-500">Service type</span>
               <span className="font-semibold">
-                {booking.serviceType === "WITH_DRIVER"
-                  ? "With Driver"
-                  : "Self-Drive"}
+                {formatServiceTypeLabel(booking.serviceType)}
               </span>
             </div>
             <div className="flex justify-between gap-4">

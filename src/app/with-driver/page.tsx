@@ -28,30 +28,39 @@ export default async function WithDriverPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="max-w-3xl">
-        <h1 className="font-heading text-3xl font-extrabold text-ink sm:text-4xl">
-          Travel with a professional driver
-        </h1>
-        <p className="mt-3 text-slate-600">
-          Sit back while our company-vetted chauffeurs handle the road across
-          Colombo, Kandy, Galle, Ella, and beyond.
-        </p>
-        <Button asChild variant="primary" className="mt-5">
-          <Link href="/vehicles?serviceType=WITH_DRIVER">
-            Filter all chauffeur vehicles
-          </Link>
-        </Button>
-      </div>
+    <div className="bg-surface">
+      <section className="border-b border-white/10 bg-charcoal py-10 text-white">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+              Chauffeur Service · Duration + Road Distance
+            </p>
+            <h1 className="mt-1.5 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              Travel With a Professional Driver
+            </h1>
+            <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
+              Sit back while our company-vetted chauffeurs handle the road across
+              Colombo, Kandy, Galle, Ella, and beyond.
+            </p>
+            <Button asChild variant="cta" className="mt-5">
+              <Link href="/vehicles?serviceType=WITH_DRIVER">
+                Filter all chauffeur vehicles
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </section>
 
-      <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((v) => (
-          <VehicleCard
-            key={v.id}
-            vehicle={v}
-            querySuffix="?serviceType=WITH_DRIVER"
-          />
-        ))}
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((v) => (
+            <VehicleCard
+              key={v.id}
+              vehicle={v}
+              querySuffix="?serviceType=WITH_DRIVER"
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

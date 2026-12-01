@@ -5,6 +5,7 @@ import { requirePageRole } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AdminBookingActions } from "@/components/admin/admin-booking-actions";
@@ -105,7 +106,7 @@ export default async function AdminBookingDetailPage({
           <CardContent className="space-y-2 text-sm">
             <p>
               <strong>Route:</strong> {booking.startCity.name} →{" "}
-              {booking.endCity.name} ({booking.serviceType})
+              {booking.endCity.name} ({formatServiceTypeLabel(booking.serviceType)})
             </p>
             <p>
               <strong>Window:</strong>{" "}

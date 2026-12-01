@@ -1,142 +1,41 @@
+import type { ServiceType } from "@prisma/client";
+import {
+  ALL_SERVICE_TYPES,
+  PLATFORM_SERVICES_LIST,
+} from "@/lib/services-catalog";
 import type { DbClient } from "./settings";
 import {
   DEFAULT_SERVICE_VEHICLE_POLICY,
   type ServiceVehiclePolicy,
 } from "./service-policy";
 
-export type BookingServiceMode = "WITH_DRIVER" | "WITHOUT_DRIVER" | "GENERAL";
-
 export interface SiteService {
   id: string;
+  type: ServiceType;
   title: string;
   description: string;
   href: string;
   isActive: boolean;
-  serviceType: BookingServiceMode;
   allowMultipleVehicles: boolean;
+  pricingModelName: string;
+  pricingFormulaDescription: string;
 }
 
-export const SITE_SERVICES_KEY = "siteServices";
 export const SERVICE_VEHICLE_POLICY_KEY = "serviceVehiclePolicy";
 
-export const DEFAULT_SITE_SERVICES: SiteService[] = [
-  {
-    id: "rent-cars",
-    title: "Rent cars",
-    description: "Self-drive rentals on your schedule",
-    href: "/self-drive",
+export const DEFAULT_SITE_SERVICES: SiteService[] = PLATFORM_SERVICES_LIST.map(
+  (def) => ({
+    id: def.slug,
+    type: def.type,
+    title: def.title,
+    description: def.description,
+    href: def.href,
     isActive: true,
-    serviceType: "WITHOUT_DRIVER",
-    allowMultipleVehicles: true,
-  },
-  {
-    id: "with-driver",
-    title: "With driver",
-    description: "Travel with a vetted chauffeur",
-    href: "/with-driver",
-    isActive: true,
-    serviceType: "WITH_DRIVER",
-    allowMultipleVehicles: false,
-  },
-  {
-    id: "become-a-driver",
-    title: "Become a driver",
-    description: "List your vehicle on RideFlow",
-    href: "/become-a-driver",
-    isActive: true,
-    serviceType: "GENERAL",
-    allowMultipleVehicles: true,
-  },
-  {
-    id: "all-vehicles",
-    title: "All vehicles",
-    description: "Browse every available model",
-    href: "/vehicles",
-    isActive: true,
-    serviceType: "GENERAL",
-    allowMultipleVehicles: true,
-  },
-];
-
-function inferServiceType(
-  rawType: unknown,
-  href: string,
-  id: string
-): BookingServiceMode {
-  if (
-    rawType === "WITH_DRIVER" ||
-    rawType === "WITHOUT_DRIVER" ||
-    rawType === "GENERAL"
-  ) {
-    return rawType;
-  }
-  if (href.includes("with-driver") || id.includes("with-driver")) {
-    return "WITH_DRIVER";
-  }
-  if (
-    href.includes("self-drive") ||
-    href.includes("WITHOUT_DRIVER") ||
-    id.includes("rent")
-  ) {
-    return "WITHOUT_DRIVER";
-  }
-  return "GENERAL";
-}
-
-function normalizeServices(raw: unknown): SiteService[] | null {
-  if (!Array.isArray(raw)) return null;
-  const items: SiteService[] = [];
-  for (const entry of raw) {
-    if (!entry || typeof entry !== "object") continue;
-    const obj = entry as Record<string, unknown>;
-    if (
-      typeof obj.id === "string" &&
-      typeof obj.title === "string" &&
-      typeof obj.description === "string" &&
-      typeof obj.href === "string"
-    ) {
-      const serviceType = inferServiceType(obj.serviceType, obj.href, obj.id);
-      const allowMultipleVehicles =
-        typeof obj.allowMultipleVehicles === "boolean"
-          ? obj.allowMultipleVehicles
-          : serviceType !== "WITH_DRIVER";
-      items.push({
-        id: obj.id,
-        title: obj.title,
-        description: obj.description,
-        href: obj.href,
-        isActive: obj.isActive !== false,
-        serviceType,
-        allowMultipleVehicles,
-      });
-    }
-  }
-  return items.length > 0 ? items : null;
-}
-
-export async function getSiteServices(db: DbClient): Promise<SiteService[]> {
-  try {
-    const row = await db.setting.findUnique({
-      where: { key: SITE_SERVICES_KEY },
-    });
-    const parsed = normalizeServices(row?.value);
-    return parsed ?? DEFAULT_SITE_SERVICES;
-  } catch {
-    return DEFAULT_SITE_SERVICES;
-  }
-}
-
-export async function saveSiteServices(
-  db: DbClient,
-  services: SiteService[]
-): Promise<SiteService[]> {
-  await db.setting.upsert({
-    where: { key: SITE_SERVICES_KEY },
-    update: { value: services as never },
-    create: { key: SITE_SERVICES_KEY, value: services as never },
-  });
-  return services;
-}
+    allowMultipleVehicles: def.defaultAllowMultipleVehicles,
+    pricingModelName: def.pricingModelName,
+    pricingFormulaDescription: def.pricingFormulaDescription,
+  })
+);
 
 export async function getServiceVehiclePolicy(
   db: DbClient
@@ -147,20 +46,17 @@ export async function getServiceVehiclePolicy(
     });
     if (row?.value && typeof row.value === "object") {
       const obj = row.value as Record<string, unknown>;
-      return {
-        WITH_DRIVER:
-          typeof obj.WITH_DRIVER === "boolean"
-            ? obj.WITH_DRIVER
-            : DEFAULT_SERVICE_VEHICLE_POLICY.WITH_DRIVER,
-        WITHOUT_DRIVER:
-          typeof obj.WITHOUT_DRIVER === "boolean"
-            ? obj.WITHOUT_DRIVER
-            : DEFAULT_SERVICE_VEHICLE_POLICY.WITHOUT_DRIVER,
-      };
+      const result = { ...DEFAULT_SERVICE_VEHICLE_POLICY };
+      for (const st of ALL_SERVICE_TYPES) {
+        if (typeof obj[st] === "boolean") {
+          result[st] = obj[st] as boolean;
+        }
+      }
+      return result;
     }
-    return DEFAULT_SERVICE_VEHICLE_POLICY;
+    return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
   } catch {
-    return DEFAULT_SERVICE_VEHICLE_POLICY;
+    return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
   }
 }
 
@@ -174,4 +70,23 @@ export async function saveServiceVehiclePolicy(
     create: { key: SERVICE_VEHICLE_POLICY_KEY, value: policy as never },
   });
   return policy;
+}
+
+/**
+ * Returns the code-defined platform services combined with the admin's
+ * multi-vehicle policy settings.
+ */
+export async function getSiteServices(db: DbClient): Promise<SiteService[]> {
+  const policy = await getServiceVehiclePolicy(db);
+  return PLATFORM_SERVICES_LIST.map((def) => ({
+    id: def.slug,
+    type: def.type,
+    title: def.title,
+    description: def.description,
+    href: def.href,
+    isActive: true,
+    allowMultipleVehicles: policy[def.type],
+    pricingModelName: def.pricingModelName,
+    pricingFormulaDescription: def.pricingFormulaDescription,
+  }));
 }

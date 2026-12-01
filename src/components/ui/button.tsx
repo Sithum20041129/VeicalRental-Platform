@@ -8,13 +8,13 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-ink text-card hover:bg-ink/90",
-        cta: "bg-primary text-primary-foreground hover:bg-primary-hover",
+        primary: "bg-charcoal text-white hover:bg-charcoal-muted font-semibold",
+        cta: "bg-brand text-brand-foreground hover:bg-brand-hover font-semibold shadow-xs",
         outline:
-          "border border-border bg-card text-ink hover:bg-raised",
+          "border border-border bg-card text-ink hover:bg-raised font-medium",
         ghost: "text-ink-secondary hover:bg-raised hover:text-ink",
-        danger: "bg-danger text-white hover:bg-red-700",
-        amber: "bg-warning text-white hover:bg-amber-800",
+        danger: "bg-danger text-white hover:bg-red-700 font-medium",
+        amber: "bg-brand text-brand-foreground hover:bg-brand-hover font-semibold",
       },
       size: {
         default: "h-11 px-5",

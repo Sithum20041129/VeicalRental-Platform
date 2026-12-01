@@ -5,6 +5,7 @@ import { requirePageRole } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -103,8 +104,8 @@ export default async function AdminBookingsPage({
                   {b.bookingNumber}
                 </span>
                 <BookingStatusBadge status={b.status} />
-                <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-medium">
-                  {b.serviceType === "WITH_DRIVER" ? "With Driver" : "Self-Drive"}
+                <span className="rounded bg-raised px-2 py-0.5 text-xs font-medium text-ink-secondary">
+                  {formatServiceTypeLabel(b.serviceType)}
                 </span>
               </div>
               <p className="font-semibold text-ink">

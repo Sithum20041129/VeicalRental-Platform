@@ -19,6 +19,7 @@ import { assertOwnsVehicle } from "@/server/auth/guards";
 import { getSettings } from "@/server/services/settings";
 import { getServiceVehiclePolicy } from "@/server/services/site-services";
 import { validateVehicleServicePolicy } from "@/server/services/service-policy";
+import { deriveOfferedServiceFromTypes } from "@/lib/services-catalog";
 import {
   startTrip,
   completeTrip,
@@ -437,7 +438,7 @@ export async function createDriverVehicleAction(
 
     const policy = await getServiceVehiclePolicy(prisma);
     const check = validateVehicleServicePolicy(
-      parsed.data.offeredService,
+      parsed.data.serviceTypes,
       policy,
       profile.vehicles
     );
@@ -473,7 +474,8 @@ export async function createDriverVehicleAction(
         description: parsed.data.description,
         conditions: parsed.data.conditions,
         photos: parsed.data.photos,
-        offeredService: parsed.data.offeredService,
+        offeredService: deriveOfferedServiceFromTypes(parsed.data.serviceTypes),
+        serviceTypes: parsed.data.serviceTypes,
         isListed: true,
       },
     });
@@ -548,12 +550,13 @@ export async function updateDriverVehicleAction(
           model: true,
           licensePlate: true,
           offeredService: true,
+          serviceTypes: true,
         },
       }),
     ]);
 
     const check = validateVehicleServicePolicy(
-      parsed.data.offeredService,
+      parsed.data.serviceTypes,
       policy,
       otherVehicles
     );
@@ -580,7 +583,8 @@ export async function updateDriverVehicleAction(
         description: parsed.data.description,
         conditions: parsed.data.conditions,
         photos: parsed.data.photos,
-        offeredService: parsed.data.offeredService,
+        offeredService: deriveOfferedServiceFromTypes(parsed.data.serviceTypes),
+        serviceTypes: parsed.data.serviceTypes,
       },
     });
 

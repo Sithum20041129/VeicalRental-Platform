@@ -6,6 +6,7 @@ import { requirePageAuth } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
+import { formatServiceTypeLabel } from "@/lib/services-catalog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CopyBookingNumber, PrintButton } from "@/components/booking/print-button";
@@ -88,9 +89,7 @@ export default async function BookingConfirmedPage({
             <div>
               <p className="text-xs font-semibold text-slate-500">Service</p>
               <p className="font-bold text-ink">
-                {booking.serviceType === "WITH_DRIVER"
-                  ? "With Professional Driver"
-                  : "Self-Drive"}
+                {formatServiceTypeLabel(booking.serviceType)}
               </p>
             </div>
             <div>
@@ -119,7 +118,7 @@ export default async function BookingConfirmedPage({
           <div className="rounded-xl border border-blue-200 bg-blue-50/50 p-4">
             <p className="font-semibold text-ink">
               Next step:{" "}
-              {booking.serviceType === "WITH_DRIVER"
+              {booking.serviceType !== "WITHOUT_DRIVER"
                 ? `Your driver ${booking.driver.displayName ?? booking.driver.user.name} will contact you before pickup.`
                 : `Coordinate key handover with ${booking.driver.displayName ?? booking.driver.user.name}.`}
             </p>
