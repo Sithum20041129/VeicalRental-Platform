@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import fs from "fs/promises";
 import path from "path";
 import { requireAuth, AuthError } from "@/server/auth/requireRole";
+import { readUploadedFile } from "@/lib/storage";
 
 export async function GET(
   _request: NextRequest,
@@ -17,19 +17,17 @@ export async function GET(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const filePath = path.join(process.cwd(), "storage", "licenses", safeName);
-    const data = await fs.readFile(filePath);
-    const ext = path.extname(safeName).toLowerCase();
-    const contentType =
-      ext === ".png"
-        ? "image/png"
-        : ext === ".webp"
-        ? "image/webp"
-        : "image/jpeg";
+    const file = await readUploadedFile({
+      folder: "licenses",
+      filename: safeName,
+    });
+    if (!file) {
+      return NextResponse.json({ error: "Not found" }, { status: 404 });
+    }
 
-    return new NextResponse(data, {
+    return new NextResponse(Buffer.from(file.data), {
       headers: {
-        "Content-Type": contentType,
+        "Content-Type": file.contentType,
         "Cache-Control": "private, no-store",
       },
     });

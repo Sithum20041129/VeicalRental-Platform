@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import fs from "fs/promises";
-import path from "path";
 import { requireAuth, AuthError } from "@/server/auth/requireRole";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { inferImageContentType, saveUploadedFile } from "@/lib/storage";
 
 const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
 
@@ -67,25 +66,28 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const filename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+    const baseFilename = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}.${ext}`;
+    const contentType = inferImageContentType(baseFilename);
 
     if (kind === "license") {
-      const privateDir = path.join(process.cwd(), "storage", "licenses");
-      await fs.mkdir(privateDir, { recursive: true });
-      const storedName = `${user.id}_${filename}`;
-      await fs.writeFile(path.join(privateDir, storedName), buffer);
-      return NextResponse.json({
-        url: `/api/files/license/${storedName}`,
+      const storedName = `${user.id}_${baseFilename}`;
+      const url = await saveUploadedFile({
+        folder: "licenses",
+        filename: storedName,
+        buffer,
+        contentType,
       });
+      return NextResponse.json({ url });
     }
 
-    const publicDir = path.join(process.cwd(), "public", "uploads");
-    await fs.mkdir(publicDir, { recursive: true });
-    await fs.writeFile(path.join(publicDir, filename), buffer);
-
-    return NextResponse.json({
-      url: `/uploads/${filename}`,
+    const url = await saveUploadedFile({
+      folder: "uploads",
+      filename: baseFilename,
+      buffer,
+      contentType,
     });
+
+    return NextResponse.json({ url });
   } catch (err) {
     if (err instanceof AuthError) {
       return NextResponse.json({ error: err.message }, { status: 401 });

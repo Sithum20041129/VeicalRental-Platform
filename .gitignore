@@ -4,9 +4,11 @@
 .pnp.*
 .yarn/*
 
-# Next.js
+# Next.js & Cloudflare OpenNext
 /.next/
 /out/
+/.open-next/
+/.wrangler/
 
 # Production
 /build
