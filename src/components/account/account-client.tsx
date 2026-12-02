@@ -148,19 +148,21 @@ export function AccountClient({
 
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${user.emailVerifiedAt
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                user.emailVerifiedAt
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : "border-warning-border bg-warning-bg text-warning"
-                }`}
+              }`}
             >
               <ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {user.emailVerifiedAt ? "Email verified" : "Email unverified"}
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${hasLicense
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
+                hasLicense
                   ? "border-emerald-200 bg-emerald-50 text-emerald-800"
                   : "border-border bg-raised text-ink-secondary"
-                }`}
+              }`}
             >
               <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {hasLicense ? "Self-drive ready" : "Add licence for self-drive"}

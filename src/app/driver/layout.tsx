@@ -38,10 +38,11 @@ export default async function DriverLayout({
                 </p>
                 {profile && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${profile.isProfileComplete
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                      profile.isProfileComplete
                         ? "bg-emerald-500/20 text-emerald-300"
                         : "bg-brand/20 text-brand"
-                      }`}
+                    }`}
                   >
                     {profile.isProfileComplete ? (
                       <>
