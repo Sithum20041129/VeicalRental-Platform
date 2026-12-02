@@ -1,12 +1,19 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { startOfMonth } from "date-fns";
 import Decimal from "decimal.js";
+import {
+  CalendarClock,
+  CheckCircle2,
+  TrendingUp,
+  Wallet,
+} from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePageRole } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { formatBusinessDateTime } from "@/lib/time";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ListingToggle } from "@/components/driver/listing-toggle";
 import { DriverOverviewTrips } from "@/components/driver/driver-overview-trips";
 import {
@@ -114,67 +121,128 @@ export default async function DriverDashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-ink-secondary">Upcoming trips</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-ink">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-ink-secondary">
+                Upcoming trips
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft text-primary">
+                <CalendarClock className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            </div>
+            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">
               {upcomingTrips.length}
             </p>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-ink-secondary">Completed trips</p>
-            <p className="mt-2 font-mono text-2xl font-medium tabular-nums text-ink">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-ink-secondary">
+                Completed trips
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            </div>
+            <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-ink">
               {completedTrips.length}
             </p>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-ink-secondary">
-              Earnings this month
-            </p>
-            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-primary">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-ink-secondary">
+                This month
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-charcoal text-brand">
+                <TrendingUp className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            </div>
+            <p className="mt-2 truncate font-mono text-xl font-bold tabular-nums text-primary sm:text-2xl">
               {formatCurrency(monthEarnings.toFixed(2), settings.currency)}
             </p>
           </CardContent>
         </Card>
+
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-ink-secondary">
-              Total earnings
-            </p>
-            <p className="mt-2 font-mono text-xl font-medium tabular-nums text-ink">
+          <CardContent className="p-4 sm:p-5">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-ink-secondary">
+                Total earnings
+              </p>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-raised text-ink-secondary">
+                <Wallet className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            </div>
+            <p className="mt-2 truncate font-mono text-xl font-bold tabular-nums text-ink sm:text-2xl">
               {formatCurrency(totalEarnings.toFixed(2), settings.currency)}
             </p>
           </CardContent>
         </Card>
       </div>
 
+      {/* Fleet Quick Controls */}
       {profile.vehicles.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {profile.vehicles.map((v) => (
-            <div
-              key={v.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-[0_1px_2px_rgba(31,27,22,0.05)]"
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
+            <CardTitle className="text-base font-bold text-ink">
+              Your Fleet ({profile.vehicles.length})
+            </CardTitle>
+            <Link
+              href="/driver/vehicle"
+              className="text-xs font-semibold text-primary hover:underline"
             >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-ink">
-                  {v.year} {v.make} {v.model}
-                </p>
-                <p className="mt-0.5 font-mono text-xs text-ink-muted">
-                  {v.licensePlate} ·{" "}
-                  {getVehicleServiceTypes(v)
-                    .map(formatServiceTypeLabel)
-                    .join(", ")}
-                </p>
-              </div>
-              <ListingToggle vehicleId={v.id} initialListed={v.isListed} />
+              Manage vehicles →
+            </Link>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {profile.vehicles.map((v) => (
+                <div
+                  key={v.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={v.photos[0] ?? "/images/car-placeholder.svg"}
+                      alt={`${v.year} ${v.make} ${v.model}`}
+                      className="h-12 w-16 shrink-0 rounded-lg object-cover"
+                    />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink">
+                        {v.year} {v.make} {v.model}
+                      </p>
+                      <p className="truncate font-mono text-[11px] text-ink-muted">
+                        {v.licensePlate}
+                      </p>
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {getVehicleServiceTypes(v).map((st) => (
+                          <span
+                            key={st}
+                            className="rounded bg-white px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary border border-border"
+                          >
+                            {formatServiceTypeLabel(st)}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    <ListingToggle vehicleId={v.id} initialListed={v.isListed} />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       <DriverOverviewTrips

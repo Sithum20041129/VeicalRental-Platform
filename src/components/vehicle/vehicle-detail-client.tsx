@@ -280,10 +280,14 @@ export function VehicleDetailClient({
 
       {/* Mobile sticky bottom bar (§8.4) */}
       {lowestDaily && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between border-t border-border bg-white px-4 py-3 shadow-lg lg:hidden">
+        <div
+          className={`fixed left-0 right-0 z-30 flex items-center justify-between border-t border-border bg-card/95 px-4 py-3 backdrop-blur-md shadow-lg lg:hidden ${
+            currentUser ? "bottom-16" : "bottom-0"
+          }`}
+        >
           <div>
-            <p className="text-xs text-slate-500">From</p>
-            <p className="font-heading text-base font-extrabold text-ink">
+            <p className="text-xs text-ink-muted">From</p>
+            <p className="font-mono text-base font-bold tabular-nums text-ink">
               {formatCurrency(lowestDaily, vehicle.currency)}/day
             </p>
           </div>

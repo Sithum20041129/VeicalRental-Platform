@@ -56,7 +56,56 @@ export function AdminServicesClient({
         </Button>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto rounded-xl border border-border">
+        {/* Mobile Service Cards */}
+        <div className="space-y-3 md:hidden">
+          {PLATFORM_SERVICES_LIST.map((service) => {
+            const allowed = policy[service.type];
+            return (
+              <div
+                key={service.type}
+                className="space-y-3 rounded-xl border border-border bg-surface p-4"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-ink">{service.title}</p>
+                    <span className="font-mono text-[11px] text-ink-muted">
+                      {service.href}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink-secondary">
+                    {service.description}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border bg-card p-3 text-xs">
+                  <p className="font-semibold text-ink">
+                    {service.pricingModelName}
+                  </p>
+                  <p className="mt-0.5 text-ink-secondary">
+                    {service.pricingFormulaDescription}
+                  </p>
+                  <p className="mt-1.5 font-mono text-[11px] text-ink-muted">
+                    Inputs: {service.primaryRateLabel} + {service.secondaryRateLabel}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="w-full"
+                  disabled={savingKey === service.type}
+                  variant={allowed ? "cta" : "outline"}
+                  onClick={() => handleTogglePolicy(service.type)}
+                >
+                  {allowed
+                    ? "Multiple vehicles allowed"
+                    : "One vehicle per driver"}
+                </Button>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop Services Table */}
+        <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border bg-surface/70 text-xs font-medium text-ink-secondary">

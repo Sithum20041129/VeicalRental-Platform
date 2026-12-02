@@ -11,9 +11,11 @@ export default async function AdminLayout({
   await requirePageRole(["ADMIN"], "/admin");
 
   return (
-    <div className="w-full px-4 py-6 sm:px-6 lg:px-8">
-      <AdminUsersSubnav />
-      {children}
+    <div className="bg-surface">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <AdminUsersSubnav />
+        {children}
+      </div>
     </div>
   );
 }

@@ -82,7 +82,68 @@ export function AdminCitiesClient({ cities }: { cities: AdminCityRow[] }) {
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          {/* Mobile City Cards */}
+          <div className="space-y-3 md:hidden">
+            {cities.map((c) => (
+              <div
+                key={c.id}
+                className="rounded-xl border border-border bg-surface p-3.5 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-ink">{c.name}</p>
+                    <p className="text-xs text-ink-secondary">
+                      {c.region ?? "—"} ·{" "}
+                      <span className="font-mono text-ink-muted">/{c.slug}</span>
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={c.isActive ? "outline" : "amber"}
+                    size="sm"
+                    onClick={() => toggleActive(c)}
+                  >
+                    {c.isActive ? "Active" : "Disabled"}
+                  </Button>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 border-t border-border pt-2.5 text-center">
+                  <div className="rounded-lg bg-card p-2">
+                    <p className="text-[10px] font-medium text-ink-muted">Drivers</p>
+                    <p className="font-mono text-sm font-bold tabular-nums text-ink">
+                      {c.activeDrivers}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-card p-2">
+                    <p className="text-[10px] font-medium text-ink-muted">In progress</p>
+                    <p className="font-mono text-sm font-bold tabular-nums text-primary">
+                      {c.inProgressOrders}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-card p-2">
+                    <p className="text-[10px] font-medium text-ink-muted">Completed</p>
+                    <p className="font-mono text-sm font-bold tabular-nums text-ink">
+                      {c.completedOrders}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-ink-muted">
+                  <span>
+                    Confirmed:{" "}
+                    <strong className="font-mono text-ink">{c.confirmedOrders}</strong>
+                  </span>
+                  <span>
+                    Cancelled:{" "}
+                    <strong className="font-mono text-ink">{c.cancelledOrders}</strong>
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Cities Table */}
+          <div className="hidden overflow-x-auto rounded-xl border border-border md:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface/70 text-xs font-medium text-ink-secondary">

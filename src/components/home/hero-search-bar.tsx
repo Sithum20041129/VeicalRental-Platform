@@ -84,7 +84,7 @@ export function HeroSearchBar({ cities }: { cities: HeroCityOption[] }) {
       <div
         role="tablist"
         aria-label="Choose rental service"
-        className="inline-flex max-w-full flex-wrap items-end gap-1 rounded-t-2xl bg-charcoal/80 p-1.5 backdrop-blur-md"
+        className="grid w-full grid-cols-2 gap-1 rounded-t-2xl bg-charcoal/85 p-1.5 backdrop-blur-md sm:inline-flex sm:w-auto sm:flex-wrap sm:items-end"
       >
         {SERVICE_TABS.map((tab) => {
           const active = serviceType === tab.type;
@@ -95,7 +95,7 @@ export function HeroSearchBar({ cities }: { cities: HeroCityOption[] }) {
               role="tab"
               aria-selected={active}
               onClick={() => setServiceType(tab.type)}
-              className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors sm:justify-start sm:gap-2 sm:px-4 sm:text-sm ${
                 active
                   ? "bg-white text-ink shadow-xs"
                   : "text-slate-200 hover:bg-white/10 hover:text-white"
@@ -104,7 +104,7 @@ export function HeroSearchBar({ cities }: { cities: HeroCityOption[] }) {
               <span className={active ? "text-primary" : "text-brand"}>
                 {renderIcon(tab.icon)}
               </span>
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -113,11 +113,11 @@ export function HeroSearchBar({ cities }: { cities: HeroCityOption[] }) {
       {/* Main White Search Card */}
       <form
         onSubmit={handleSearch}
-        className="rounded-b-2xl rounded-tr-2xl border border-border bg-white p-4 shadow-[0_18px_45px_rgba(15,23,42,0.14)] sm:p-5"
+        className="rounded-b-2xl border border-border bg-white p-4 shadow-[0_18px_45px_rgba(15,23,42,0.14)] sm:rounded-tr-2xl sm:p-5"
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.35fr_1fr_0.85fr_1fr_0.85fr_auto] lg:items-end">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.35fr_1fr_0.85fr_1fr_0.85fr_auto] lg:items-end">
           {/* Pick-up Location */}
-          <div>
+          <div className="col-span-2 lg:col-span-1">
             <label
               htmlFor="hero-pickup-city"
               className="mb-1.5 block text-xs font-semibold text-ink-secondary"
@@ -246,7 +246,7 @@ export function HeroSearchBar({ cities }: { cities: HeroCityOption[] }) {
           <Button
             type="submit"
             variant="cta"
-            className="h-11 w-full rounded-xl px-6 text-sm font-bold lg:w-auto"
+            className="col-span-2 h-11 w-full rounded-xl px-6 text-sm font-bold lg:col-span-1 lg:w-auto"
           >
             <Search className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             <span>Search Cars</span>
