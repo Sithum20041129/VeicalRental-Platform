@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { DM_Sans, JetBrains_Mono } from "next/font/google";
+import { ClerkProvider } from "@clerk/nextjs";
 import { subHours } from "date-fns";
 import "./globals.css";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/server/auth/requireRole";
+import { isClerkEnabled } from "@/server/auth/roles";
 import { getSiteServices } from "@/server/services/site-services";
 import { getSettings } from "@/server/services/settings";
 import {
@@ -125,14 +127,14 @@ export default async function RootLayout({
   }
 
   let driverBadges = { trips: 0, pricing: 0 };
-  let profilePhotoUrl: string | null = null;
+  let profilePhotoUrl: string | null = user?.photoUrl ?? null;
   if (user && (user.role === "DRIVER" || user.role === "ADMIN")) {
     const driverProfile = await prisma.driverProfile.findUnique({
       where: { userId: user.id },
       select: { id: true, photoUrl: true },
     });
     if (driverProfile) {
-      profilePhotoUrl = driverProfile.photoUrl ?? null;
+      profilePhotoUrl = driverProfile.photoUrl ?? profilePhotoUrl;
       const [trips, pricing] = await Promise.all([
         prisma.booking.count({
           where: {
@@ -151,11 +153,14 @@ export default async function RootLayout({
     }
   }
 
-  return (
+  const clerkEnabled = isClerkEnabled();
+
+  const shell = (
     <html lang="en" className={`${dmSans.variable} ${jetbrainsMono.variable}`}>
       <body className="min-h-screen flex flex-col font-sans">
         <ToastProvider>
           <Navbar
+            clerkEnabled={clerkEnabled}
             services={activeServices}
             pendingPricingCount={pendingPricingCount}
             adminNotifications={adminNotifications}
@@ -163,16 +168,16 @@ export default async function RootLayout({
             user={
               user
                 ? {
-                    id: user.id,
-                    name: user.name,
-                    email: user.email,
-                    role: user.role,
-                    photoUrl: profilePhotoUrl,
-                  }
+                  id: user.id,
+                  name: user.name,
+                  email: user.email,
+                  role: user.role,
+                  photoUrl: profilePhotoUrl,
+                }
                 : null
             }
           />
-          <main className="flex-1">{children}</main>
+          <main className={`flex-1 ${user ? "pb-16 lg:pb-0" : ""}`}>{children}</main>
           <Footer
             contactEmail={siteSettings.contactEmail}
             contactPhone={siteSettings.contactPhone}
@@ -180,5 +185,20 @@ export default async function RootLayout({
         </ToastProvider>
       </body>
     </html>
+  );
+
+  if (!clerkEnabled) {
+    return shell;
+  }
+
+  return (
+    <ClerkProvider
+      signInUrl="/login"
+      signUpUrl="/register"
+      signInFallbackRedirectUrl="/auth/redirect"
+      signUpFallbackRedirectUrl="/auth/redirect"
+    >
+      {shell}
+    </ClerkProvider>
   );
 }

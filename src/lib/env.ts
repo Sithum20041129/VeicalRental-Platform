@@ -12,6 +12,10 @@ const envSchema = z.object({
   EMAIL_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("RideFlow <noreply@rideflow.lk>"),
   CRON_SECRET: z.string().default("dev-cron-secret"),
+  R2_PUBLIC_URL: z.string().optional(),
+  USE_NEON_ADAPTER: z.string().optional(),
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().optional(),
+  CLERK_SECRET_KEY: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -27,5 +31,10 @@ export const env = envSchema.parse({
   EMAIL_API_KEY: process.env.EMAIL_API_KEY,
   EMAIL_FROM: process.env.EMAIL_FROM ?? "RideFlow <noreply@rideflow.lk>",
   CRON_SECRET: process.env.CRON_SECRET ?? "dev-cron-secret",
+  R2_PUBLIC_URL: process.env.R2_PUBLIC_URL,
+  USE_NEON_ADAPTER: process.env.USE_NEON_ADAPTER,
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+  CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
   NODE_ENV: process.env.NODE_ENV ?? "development",
 });
