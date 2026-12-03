@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Car,
   Compass,
@@ -11,14 +11,13 @@ import {
   Menu,
   X,
   ShieldCheck,
-  LogOut,
   ChevronDown,
   Settings,
   UserCheck,
   Bell,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { logoutAction } from "@/server/actions/auth";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import {
   DEFAULT_SITE_SERVICES,
   type SiteService,
@@ -60,19 +59,20 @@ const ADMIN_NAV = [
 
 export function Navbar({
   user,
+  clerkEnabled = false,
   services = DEFAULT_SITE_SERVICES,
   pendingPricingCount = 0,
   adminNotifications = [],
   driverBadges = { trips: 0, pricing: 0 },
 }: {
   user: NavbarUser | null;
+  clerkEnabled?: boolean;
   services?: SiteService[];
   pendingPricingCount?: number;
   adminNotifications?: AdminNotificationItem[];
   driverBadges?: { trips: number; pricing: number };
 }) {
   const pathname = usePathname();
-  const router = useRouter();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [servicesOpen, setServicesOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
@@ -120,14 +120,6 @@ export function Navbar({
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, []);
-
-  async function handleLogout() {
-    await logoutAction();
-    setAccountOpen(false);
-    setMobileOpen(false);
-    router.push("/");
-    router.refresh();
-  }
 
   const isDriverArea = pathname.startsWith("/driver");
   const isAdminArea =
@@ -184,9 +176,8 @@ export function Navbar({
       {/* Main Sticky Dark Charcoal Header */}
       <header className="sticky top-0 z-40 border-b border-white/10 bg-charcoal text-white shadow-sm no-print">
         <div
-          className={`flex h-[68px] w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${
-            isPortalArea ? "" : "mx-auto max-w-7xl"
-          }`}
+          className={`flex h-[68px] w-full items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 ${isPortalArea ? "" : "mx-auto max-w-7xl"
+            }`}
         >
           {/* Brand Logo */}
           <Link
@@ -209,13 +200,12 @@ export function Navbar({
           {/* Desktop Center Navigation (switches cleanly at lg so tablets never crowd) */}
           <nav
             aria-label="Main navigation"
-            className={`hidden min-w-0 flex-1 items-center lg:flex ${
-              isAdminArea
-                ? "justify-center gap-1 xl:gap-2 overflow-x-auto"
-                : isDriverArea
-                  ? "justify-center gap-2 overflow-x-auto"
-                  : "justify-center gap-5 xl:gap-7"
-            }`}
+            className={`hidden min-w-0 flex-1 items-center lg:flex ${isAdminArea
+              ? "justify-center gap-1 xl:gap-2 overflow-x-auto"
+              : isDriverArea
+                ? "justify-center gap-2 overflow-x-auto"
+                : "justify-center gap-5 xl:gap-7"
+              }`}
           >
             {isAdminArea ? (
               ADMIN_NAV.map((item) => {
@@ -224,7 +214,7 @@ export function Navbar({
                     ? pathname === "/admin"
                     : item.href === "/admin/users"
                       ? pathname.startsWith("/admin/users") ||
-                        pathname.startsWith("/admin/drivers")
+                      pathname.startsWith("/admin/drivers")
                       : pathname.startsWith(item.href);
                 const showBadge =
                   item.href === "/admin/pricing" && pendingPricingCount > 0;
@@ -232,20 +222,18 @@ export function Navbar({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 ${
-                      active
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "font-medium text-slate-300 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 ${active
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "font-medium text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     <span>{item.label}</span>
                     {showBadge && (
                       <span
-                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                          active
-                            ? "bg-charcoal/15 text-charcoal"
-                            : "bg-brand text-charcoal"
-                        }`}
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${active
+                          ? "bg-charcoal/15 text-charcoal"
+                          : "bg-brand text-charcoal"
+                          }`}
                       >
                         {pendingPricingCount}
                       </span>
@@ -258,9 +246,9 @@ export function Navbar({
                 const active =
                   item.href === "/driver"
                     ? pathname === "/driver" ||
-                      pathname.startsWith("/driver/vehicle") ||
-                      pathname.startsWith("/driver/profile") ||
-                      pathname.startsWith("/driver/availability")
+                    pathname.startsWith("/driver/vehicle") ||
+                    pathname.startsWith("/driver/profile") ||
+                    pathname.startsWith("/driver/availability")
                     : pathname.startsWith(item.href);
                 const badgeCount =
                   item.href === "/driver/trips"
@@ -272,20 +260,18 @@ export function Navbar({
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 ${
-                      active
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "font-medium text-slate-300 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 ${active
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "font-medium text-slate-300 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     <span>{item.label}</span>
                     {badgeCount > 0 && (
                       <span
-                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                          active
-                            ? "bg-charcoal/15 text-charcoal"
-                            : "bg-brand text-charcoal"
-                        }`}
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${active
+                          ? "bg-charcoal/15 text-charcoal"
+                          : "bg-brand text-charcoal"
+                          }`}
                       >
                         {badgeCount}
                       </span>
@@ -297,22 +283,20 @@ export function Navbar({
               <>
                 <Link
                   href="/"
-                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                    pathname === "/"
-                      ? "border-b-2 border-brand text-brand"
-                      : "text-slate-200 hover:text-brand"
-                  }`}
+                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${pathname === "/"
+                    ? "border-b-2 border-brand text-brand"
+                    : "text-slate-200 hover:text-brand"
+                    }`}
                 >
                   Home
                 </Link>
 
                 <Link
                   href="/vehicles"
-                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                    pathname.startsWith("/vehicles")
-                      ? "border-b-2 border-brand text-brand"
-                      : "text-slate-200 hover:text-brand"
-                  }`}
+                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${pathname.startsWith("/vehicles")
+                    ? "border-b-2 border-brand text-brand"
+                    : "text-slate-200 hover:text-brand"
+                    }`}
                 >
                   Vehicles
                 </Link>
@@ -324,17 +308,15 @@ export function Navbar({
                     onClick={() => setServicesOpen((v) => !v)}
                     aria-expanded={servicesOpen}
                     aria-haspopup="menu"
-                    className={`inline-flex items-center gap-1 whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                      isServicesActive
-                        ? "border-b-2 border-brand text-brand"
-                        : "text-slate-200 hover:text-brand"
-                    }`}
+                    className={`inline-flex items-center gap-1 whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${isServicesActive
+                      ? "border-b-2 border-brand text-brand"
+                      : "text-slate-200 hover:text-brand"
+                      }`}
                   >
                     <span>Services</span>
                     <ChevronDown
-                      className={`h-3.5 w-3.5 transition-transform duration-150 ${
-                        servicesOpen ? "rotate-180 text-brand" : ""
-                      }`}
+                      className={`h-3.5 w-3.5 transition-transform duration-150 ${servicesOpen ? "rotate-180 text-brand" : ""
+                        }`}
                       strokeWidth={2}
                       aria-hidden="true"
                     />
@@ -367,33 +349,30 @@ export function Navbar({
 
                 <Link
                   href="/how-it-works"
-                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                    pathname.startsWith("/how-it-works")
-                      ? "border-b-2 border-brand text-brand"
-                      : "text-slate-200 hover:text-brand"
-                  }`}
+                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${pathname.startsWith("/how-it-works")
+                    ? "border-b-2 border-brand text-brand"
+                    : "text-slate-200 hover:text-brand"
+                    }`}
                 >
                   How It Works
                 </Link>
 
                 <Link
                   href="/become-a-driver"
-                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                    pathname.startsWith("/become-a-driver")
-                      ? "border-b-2 border-brand text-brand"
-                      : "text-slate-200 hover:text-brand"
-                  }`}
+                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${pathname.startsWith("/become-a-driver")
+                    ? "border-b-2 border-brand text-brand"
+                    : "text-slate-200 hover:text-brand"
+                    }`}
                 >
                   List Vehicle
                 </Link>
 
                 <Link
                   href="/contact"
-                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${
-                    pathname.startsWith("/contact")
-                      ? "border-b-2 border-brand text-brand"
-                      : "text-slate-200 hover:text-brand"
-                  }`}
+                  className={`whitespace-nowrap py-1 text-xs font-semibold uppercase tracking-wider transition-colors ${pathname.startsWith("/contact")
+                    ? "border-b-2 border-brand text-brand"
+                    : "text-slate-200 hover:text-brand"
+                    }`}
                 >
                   Contact
                 </Link>
@@ -557,15 +536,11 @@ export function Navbar({
 
                       <div className="my-1 border-t border-border" />
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={handleLogout}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm text-ink transition-colors hover:bg-raised"
-                      >
-                        <LogOut className="h-4 w-4 text-ink-muted" strokeWidth={1.75} aria-hidden="true" />
-                        <span>Sign out</span>
-                      </button>
+                      <SignOutButton
+                        clerkEnabled={clerkEnabled}
+                        variant="menu"
+                        onDone={() => setAccountOpen(false)}
+                      />
                     </div>
                   )}
                 </div>
@@ -662,7 +637,7 @@ export function Navbar({
                         ? pathname === "/admin"
                         : item.href === "/admin/users"
                           ? pathname.startsWith("/admin/users") ||
-                            pathname.startsWith("/admin/drivers")
+                          pathname.startsWith("/admin/drivers")
                           : pathname.startsWith(item.href);
                     const showBadge =
                       item.href === "/admin/pricing" && pendingPricingCount > 0;
@@ -671,20 +646,18 @@ export function Navbar({
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                          active
-                            ? "bg-brand font-semibold text-charcoal"
-                            : "text-slate-200 hover:bg-white/10 hover:text-white"
-                        }`}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${active
+                          ? "bg-brand font-semibold text-charcoal"
+                          : "text-slate-200 hover:bg-white/10 hover:text-white"
+                          }`}
                       >
                         <span>{item.label}</span>
                         {showBadge && (
                           <span
-                            className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                              active
-                                ? "bg-charcoal/15 text-charcoal"
-                                : "bg-brand text-charcoal"
-                            }`}
+                            className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${active
+                              ? "bg-charcoal/15 text-charcoal"
+                              : "bg-brand text-charcoal"
+                              }`}
                           >
                             {pendingPricingCount}
                           </span>
@@ -702,9 +675,9 @@ export function Navbar({
                     const active =
                       item.href === "/driver"
                         ? pathname === "/driver" ||
-                          pathname.startsWith("/driver/vehicle") ||
-                          pathname.startsWith("/driver/profile") ||
-                          pathname.startsWith("/driver/availability")
+                        pathname.startsWith("/driver/vehicle") ||
+                        pathname.startsWith("/driver/profile") ||
+                        pathname.startsWith("/driver/availability")
                         : pathname.startsWith(item.href);
                     const badgeCount =
                       item.href === "/driver/trips"
@@ -717,20 +690,18 @@ export function Navbar({
                         key={item.href}
                         href={item.href}
                         onClick={() => setMobileOpen(false)}
-                        className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                          active
-                            ? "bg-brand font-semibold text-charcoal"
-                            : "text-slate-200 hover:bg-white/10 hover:text-white"
-                        }`}
+                        className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${active
+                          ? "bg-brand font-semibold text-charcoal"
+                          : "text-slate-200 hover:bg-white/10 hover:text-white"
+                          }`}
                       >
                         <span>{item.label}</span>
                         {badgeCount > 0 && (
                           <span
-                            className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${
-                              active
-                                ? "bg-charcoal/15 text-charcoal"
-                                : "bg-brand text-charcoal"
-                            }`}
+                            className={`rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold tabular-nums ${active
+                              ? "bg-charcoal/15 text-charcoal"
+                              : "bg-brand text-charcoal"
+                              }`}
                           >
                             {badgeCount}
                           </span>
@@ -744,22 +715,20 @@ export function Navbar({
                   <Link
                     href="/"
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      pathname === "/"
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname === "/"
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     Home
                   </Link>
                   <Link
                     href="/vehicles"
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      pathname.startsWith("/vehicles")
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname.startsWith("/vehicles")
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     Vehicles
                   </Link>
@@ -771,11 +740,10 @@ export function Navbar({
                       key={item.id}
                       href={item.href}
                       onClick={() => setMobileOpen(false)}
-                      className={`rounded-lg px-5 py-2 text-sm transition-colors ${
-                        pathname.startsWith(item.href)
-                          ? "bg-white/10 font-semibold text-brand"
-                          : "text-slate-300 hover:bg-white/10 hover:text-white"
-                      }`}
+                      className={`rounded-lg px-5 py-2 text-sm transition-colors ${pathname.startsWith(item.href)
+                        ? "bg-white/10 font-semibold text-brand"
+                        : "text-slate-300 hover:bg-white/10 hover:text-white"
+                        }`}
                     >
                       {item.title}
                     </Link>
@@ -783,33 +751,30 @@ export function Navbar({
                   <Link
                     href="/how-it-works"
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      pathname.startsWith("/how-it-works")
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname.startsWith("/how-it-works")
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     How it works
                   </Link>
                   <Link
                     href="/become-a-driver"
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      pathname.startsWith("/become-a-driver")
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname.startsWith("/become-a-driver")
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     List your vehicle
                   </Link>
                   <Link
                     href="/contact"
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
-                      pathname.startsWith("/contact")
-                        ? "bg-brand font-semibold text-charcoal"
-                        : "text-slate-200 hover:bg-white/10 hover:text-white"
-                    }`}
+                    className={`rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${pathname.startsWith("/contact")
+                      ? "bg-brand font-semibold text-charcoal"
+                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                      }`}
                   >
                     Contact us
                   </Link>
@@ -873,13 +838,11 @@ export function Navbar({
                       View public site
                     </Link>
                   )}
-                  <Button
-                    variant="outline"
-                    onClick={handleLogout}
-                    className="mt-1 border-white/20 bg-transparent text-white hover:bg-white/10"
-                  >
-                    Sign out
-                  </Button>
+                  <SignOutButton
+                    clerkEnabled={clerkEnabled}
+                    variant="mobile"
+                    onDone={() => setMobileOpen(false)}
+                  />
                 </div>
               )}
             </nav>
@@ -895,20 +858,18 @@ export function Navbar({
         >
           <Link
             href="/vehicles"
-            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${
-              pathname.startsWith("/vehicles") ? "text-primary" : "text-ink-secondary"
-            }`}
+            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${pathname.startsWith("/vehicles") ? "text-primary" : "text-ink-secondary"
+              }`}
           >
             <Compass className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Browse</span>
           </Link>
           <Link
             href="/account/bookings"
-            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${
-              pathname.startsWith("/account/bookings")
-                ? "text-primary"
-                : "text-ink-secondary"
-            }`}
+            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${pathname.startsWith("/account/bookings")
+              ? "text-primary"
+              : "text-ink-secondary"
+              }`}
           >
             <CalendarCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Bookings</span>
@@ -916,11 +877,10 @@ export function Navbar({
           {(user.role === "DRIVER" || user.role === "ADMIN") && (
             <Link
               href={user.role === "ADMIN" ? "/admin" : "/driver"}
-              className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${
-                pathname.startsWith("/driver") || pathname.startsWith("/admin")
-                  ? "text-primary"
-                  : "text-ink-secondary"
-              }`}
+              className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${pathname.startsWith("/driver") || pathname.startsWith("/admin")
+                ? "text-primary"
+                : "text-ink-secondary"
+                }`}
             >
               {user.role === "ADMIN" ? (
                 <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -932,9 +892,8 @@ export function Navbar({
           )}
           <Link
             href="/account"
-            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${
-              pathname === "/account" ? "text-primary" : "text-ink-secondary"
-            }`}
+            className={`flex flex-1 flex-col items-center gap-1 py-1 text-[11px] font-semibold ${pathname === "/account" ? "text-primary" : "text-ink-secondary"
+              }`}
           >
             <User className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             <span>Account</span>

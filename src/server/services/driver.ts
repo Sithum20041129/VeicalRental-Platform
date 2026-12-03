@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import type { DbClient } from "./settings";
 import { recordAuditLog } from "./audit";
+import { syncRoleToClerk } from "@/server/auth/clerk-sync";
 
 export interface DriverRemovalPreCheck {
   driverProfileId: string;
@@ -82,10 +83,12 @@ export async function removeDriverSoft(
     data: { isListed: false },
   });
 
-  await db.user.update({
+  const updatedUser = await db.user.update({
     where: { id: profile.userId },
     data: { role: "CUSTOMER" },
+    select: { clerkId: true },
   });
+  await syncRoleToClerk(updatedUser.clerkId, "CUSTOMER");
 
   await recordAuditLog(db, {
     actorId: adminUserId,
@@ -113,10 +116,12 @@ export async function restoreDriver(
     data: { isRemoved: false, removedAt: null },
   });
 
-  await db.user.update({
+  const updatedUser = await db.user.update({
     where: { id: profile.userId },
     data: { role: "DRIVER" },
+    select: { clerkId: true },
   });
+  await syncRoleToClerk(updatedUser.clerkId, "DRIVER");
 
   await recordAuditLog(db, {
     actorId: adminUserId,
@@ -144,6 +149,7 @@ export async function promoteUserToDriver(
     where: { id: targetUserId },
     data: { role: "DRIVER" },
   });
+  await syncRoleToClerk(user.clerkId, "DRIVER");
 
   const existing = await db.driverProfile.findUnique({
     where: { userId: targetUserId },
