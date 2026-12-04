@@ -34,11 +34,10 @@ export function DriverDashboardSubnav() {
           <Link
             key={item.href}
             href={item.href}
-            className={`inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors sm:text-sm ${
-              active
-                ? "bg-charcoal text-white"
-                : "text-ink-secondary hover:bg-raised hover:text-ink"
-            }`}
+            className={`inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors sm:text-sm ${active
+              ? "bg-charcoal text-white"
+              : "text-ink-secondary hover:bg-raised hover:text-ink"
+              }`}
           >
             <Icon
               className={`h-4 w-4 ${active ? "text-brand" : "text-ink-muted"}`}

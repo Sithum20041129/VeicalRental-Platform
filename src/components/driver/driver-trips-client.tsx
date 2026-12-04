@@ -92,19 +92,17 @@ export function DriverTripsClient({ trips }: { trips: DriverTripRow[] }) {
               role="tab"
               aria-selected={active}
               onClick={() => setTab(item.key)}
-              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors sm:flex-1 sm:text-sm ${
-                active
-                  ? "bg-charcoal text-white"
-                  : "text-ink-secondary hover:bg-raised hover:text-ink"
-              }`}
+              className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-semibold transition-colors sm:flex-1 sm:text-sm ${active
+                ? "bg-charcoal text-white"
+                : "text-ink-secondary hover:bg-raised hover:text-ink"
+                }`}
             >
               <span>{item.label}</span>
               <span
-                className={`rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums ${
-                  active
-                    ? "bg-brand text-charcoal"
-                    : "bg-surface text-ink-muted"
-                }`}
+                className={`rounded-md px-1.5 py-0.5 font-mono text-xs tabular-nums ${active
+                  ? "bg-brand text-charcoal"
+                  : "bg-surface text-ink-muted"
+                  }`}
               >
                 {item.count}
               </span>

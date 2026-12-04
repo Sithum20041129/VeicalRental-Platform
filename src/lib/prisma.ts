@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { neonConfig } from "@neondatabase/serverless";
 import { PrismaNeon } from "@prisma/adapter-neon";
 
 const globalForPrisma = globalThis as unknown as {
@@ -15,6 +16,9 @@ function createPrismaClient(): PrismaClient {
     process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"];
 
   if (useNeonAdapter && connectionString) {
+    // Use stateless HTTP fetch for normal pool queries so Cloudflare Workers
+    // never fail with cross-request WebSocket I/O errors across requests.
+    neonConfig.poolQueryViaFetch = true;
     const adapter = new PrismaNeon({ connectionString });
     return new PrismaClient({ adapter, log });
   }

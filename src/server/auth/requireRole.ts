@@ -66,6 +66,18 @@ const USER_SELECT = {
   },
 } as const;
 
+async function ensureDriverProfile(userId: string) {
+  await prisma.driverProfile.upsert({
+    where: { userId },
+    update: {},
+    create: {
+      userId,
+      onboardingStep: 1,
+      isProfileComplete: false,
+    },
+  });
+}
+
 async function resolveClerkUser(): Promise<CurrentUser | null> {
   if (!isClerkEnabled()) return null;
 
@@ -82,140 +94,160 @@ async function resolveClerkUser(): Promise<CurrentUser | null> {
 
   if (!clerkUserId) return null;
 
-  const tokenRole = extractRoleFromSessionClaims(sessionClaims);
+  try {
+    const tokenRole = extractRoleFromSessionClaims(sessionClaims);
 
-  let dbUser = await prisma.user.findUnique({
-    where: { clerkId: clerkUserId },
-    select: USER_SELECT,
-  });
-
-  if (!dbUser) {
-    const clerkProfile = await currentUser();
-    if (!clerkProfile) return null;
-
-    const primaryEmail =
-      clerkProfile.emailAddresses.find(
-        (e) => e.id === clerkProfile.primaryEmailAddressId
-      )?.emailAddress ??
-      clerkProfile.emailAddresses[0]?.emailAddress ??
-      "";
-    const normalizedEmail = primaryEmail.trim().toLowerCase();
-    if (!normalizedEmail) return null;
-
-    const fullName =
-      [clerkProfile.firstName, clerkProfile.lastName]
-        .filter(Boolean)
-        .join(" ")
-        .trim() ||
-      clerkProfile.username ||
-      normalizedEmail.split("@")[0];
-
-    const phone =
-      clerkProfile.phoneNumbers.find(
-        (p) => p.id === clerkProfile.primaryPhoneNumberId
-      )?.phoneNumber ?? null;
-
-    const metadataRole =
-      tokenRole ??
-      normalizeRole(
-        (clerkProfile.publicMetadata as { role?: unknown } | undefined)?.role
-      );
-
-    // Link automatically if a seeded/existing user already has this email
-    const existingByEmail = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+    let dbUser = await prisma.user.findUnique({
+      where: { clerkId: clerkUserId },
       select: USER_SELECT,
     });
 
-    if (existingByEmail) {
-      const effectiveRole = metadataRole ?? existingByEmail.role;
+    if (!dbUser) {
+      const clerkProfile = await currentUser();
+      if (!clerkProfile) return null;
+
+      const primaryEmail =
+        clerkProfile.emailAddresses.find(
+          (e) => e.id === clerkProfile.primaryEmailAddressId
+        )?.emailAddress ??
+        clerkProfile.emailAddresses[0]?.emailAddress ??
+        "";
+      const normalizedEmail = primaryEmail.trim().toLowerCase();
+      if (!normalizedEmail) return null;
+
+      const fullName =
+        [clerkProfile.firstName, clerkProfile.lastName]
+          .filter(Boolean)
+          .join(" ")
+          .trim() ||
+        clerkProfile.username ||
+        normalizedEmail.split("@")[0];
+
+      const phone =
+        clerkProfile.phoneNumbers.find(
+          (p) => p.id === clerkProfile.primaryPhoneNumberId
+        )?.phoneNumber ?? null;
+
+      const metadataRole =
+        tokenRole ??
+        normalizeRole(
+          (clerkProfile.publicMetadata as { role?: unknown } | undefined)?.role
+        );
+
+      // Link automatically if a seeded/existing user already has this email
+      const existingByEmail = await prisma.user.findFirst({
+        where: { email: { equals: normalizedEmail, mode: "insensitive" } },
+        select: USER_SELECT,
+      });
+
+      if (existingByEmail) {
+        const effectiveRole = metadataRole ?? existingByEmail.role;
+        dbUser = await prisma.user.update({
+          where: { id: existingByEmail.id },
+          data: {
+            clerkId: clerkUserId,
+            role: effectiveRole,
+            emailVerifiedAt: existingByEmail.emailVerifiedAt ?? new Date(),
+          },
+          select: USER_SELECT,
+        });
+
+        // Push existing role to Clerk publicMetadata if it wasn't set yet
+        if (!metadataRole) {
+          await syncRoleToClerk(clerkUserId, effectiveRole);
+        }
+      } else {
+        const assignedRole: Role = metadataRole ?? "CUSTOMER";
+        try {
+          dbUser = await prisma.user.create({
+            data: {
+              clerkId: clerkUserId,
+              email: normalizedEmail,
+              name: fullName,
+              phone,
+              passwordHash: "",
+              role: assignedRole,
+              emailVerifiedAt: new Date(),
+              isActive: true,
+            },
+            select: USER_SELECT,
+          });
+        } catch (createErr: unknown) {
+          // Handle concurrent first-login race condition (e.g. parallel RSC requests after Google OAuth)
+          const code = (createErr as { code?: string })?.code;
+          if (code === "P2002") {
+            dbUser =
+              (await prisma.user.findUnique({
+                where: { clerkId: clerkUserId },
+                select: USER_SELECT,
+              })) ??
+              (await prisma.user.findFirst({
+                where: {
+                  email: { equals: normalizedEmail, mode: "insensitive" },
+                },
+                select: USER_SELECT,
+              }));
+            if (dbUser && !dbUser.clerkId) {
+              dbUser = await prisma.user.update({
+                where: { id: dbUser.id },
+                data: { clerkId: clerkUserId },
+                select: USER_SELECT,
+              });
+            }
+          } else {
+            throw createErr;
+          }
+        }
+
+        if (dbUser && !metadataRole) {
+          await syncRoleToClerk(clerkUserId, dbUser.role);
+        }
+      }
+
+      if (dbUser && dbUser.role === "DRIVER" && !dbUser.driverProfile) {
+        await ensureDriverProfile(dbUser.id);
+        dbUser = await prisma.user.findUnique({
+          where: { id: dbUser.id },
+          select: USER_SELECT,
+        });
+      }
+
+      if (!dbUser || !dbUser.isActive) return null;
+      return {
+        ...dbUser,
+        photoUrl: clerkProfile.imageUrl ?? null,
+        isDemoSession: false,
+      };
+    }
+
+    if (!dbUser.isActive) return null;
+
+    // Keep relational role aligned if updated directly in Clerk JWT access token
+    if (tokenRole && tokenRole !== dbUser.role) {
       dbUser = await prisma.user.update({
-        where: { id: existingByEmail.id },
-        data: {
-          clerkId: clerkUserId,
-          role: effectiveRole,
-          emailVerifiedAt: existingByEmail.emailVerifiedAt ?? new Date(),
-        },
-        select: USER_SELECT,
-      });
-
-      // Push existing role to Clerk publicMetadata if it wasn't set yet
-      if (!metadataRole) {
-        await syncRoleToClerk(clerkUserId, effectiveRole);
-      }
-    } else {
-      const assignedRole: Role = metadataRole ?? "CUSTOMER";
-      dbUser = await prisma.user.create({
-        data: {
-          clerkId: clerkUserId,
-          email: normalizedEmail,
-          name: fullName,
-          phone,
-          passwordHash: "",
-          role: assignedRole,
-          emailVerifiedAt: new Date(),
-          isActive: true,
-        },
-        select: USER_SELECT,
-      });
-
-      if (!metadataRole) {
-        await syncRoleToClerk(clerkUserId, assignedRole);
-      }
-    }
-
-    if (dbUser.role === "DRIVER" && !dbUser.driverProfile) {
-      await prisma.driverProfile.create({
-        data: {
-          userId: dbUser.id,
-          onboardingStep: 1,
-          isProfileComplete: false,
-        },
-      });
-      dbUser = await prisma.user.findUnique({
         where: { id: dbUser.id },
+        data: { role: tokenRole },
         select: USER_SELECT,
       });
+
+      if (tokenRole === "DRIVER" && !dbUser.driverProfile) {
+        await ensureDriverProfile(dbUser.id);
+        dbUser = await prisma.user.findUnique({
+          where: { id: dbUser.id },
+          select: USER_SELECT,
+        });
+        if (!dbUser) return null;
+      }
     }
 
-    if (!dbUser || !dbUser.isActive) return null;
     return {
       ...dbUser,
-      photoUrl: clerkProfile.imageUrl ?? null,
       isDemoSession: false,
     };
+  } catch (err) {
+    console.error("[Auth] resolveClerkUser failed:", err);
+    return null;
   }
-
-  if (!dbUser.isActive) return null;
-
-  // Keep relational role aligned if updated directly in Clerk JWT access token
-  if (tokenRole && tokenRole !== dbUser.role) {
-    dbUser = await prisma.user.update({
-      where: { id: dbUser.id },
-      data: { role: tokenRole },
-      select: USER_SELECT,
-    });
-
-    if (tokenRole === "DRIVER" && !dbUser.driverProfile) {
-      await prisma.driverProfile.create({
-        data: {
-          userId: dbUser.id,
-          onboardingStep: 1,
-          isProfileComplete: false,
-        },
-      });
-      dbUser = await prisma.user.findUnique({
-        where: { id: dbUser.id },
-        select: USER_SELECT,
-      });
-      if (!dbUser) return null;
-    }
-  }
-
-  return {
-    ...dbUser,
-    isDemoSession: false,
-  };
 }
 
 /**
