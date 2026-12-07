@@ -9,12 +9,15 @@ import { getCurrentUser } from "@/server/auth/requireRole";
 import { isClerkEnabled } from "@/server/auth/roles";
 import { getSiteServices } from "@/server/services/site-services";
 import { getSettings } from "@/server/services/settings";
+import { getCachedGlobalPricing } from "@/server/services/pricing";
+import { getOrSetCache } from "@/lib/ttl-cache";
 import {
   formatServiceTypeLabel,
   getVehicleServiceTypes,
 } from "@/lib/services-catalog";
 import { Navbar, type AdminNotificationItem } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { SupportChatWidget } from "@/components/chat/support-chat-widget";
 import { ToastProvider } from "@/components/ui/toast";
 
 const dmSans = DM_Sans({
@@ -57,101 +60,109 @@ export default async function RootLayout({
     getSettings(prisma),
   ]);
   const activeServices = allServices.filter((s) => s.isActive);
-  let pendingPricingCount = 0;
-  const adminNotifications: AdminNotificationItem[] = [];
+  const [adminSummary, driverBadges] = await Promise.all([
+    user?.role === "ADMIN"
+      ? getOrSetCache("app:admin-notifications", 30_000, async () => {
+          const now = new Date();
+          const [pendingPricing, overdueBookings, activeVehicles, globalPrices] =
+            await Promise.all([
+              prisma.pricingRequest.count({ where: { status: "PENDING" } }),
+              prisma.booking.findMany({
+                where: {
+                  status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+                  endTime: { lt: subHours(now, 24) },
+                },
+                select: { bookingNumber: true },
+              }),
+              prisma.vehicle.findMany({
+                where: {
+                  isListed: true,
+                  driverProfile: { isRemoved: false, isProfileComplete: true },
+                },
+                select: {
+                  vehicleType: true,
+                  offeredService: true,
+                  serviceTypes: true,
+                },
+              }),
+              getCachedGlobalPricing(prisma),
+            ]);
 
-  if (user?.role === "ADMIN") {
-    const now = new Date();
-    const [pendingPricing, overdueBookings, activeVehicles, globalPrices] =
-      await Promise.all([
-        prisma.pricingRequest.count({ where: { status: "PENDING" } }),
-        prisma.booking.findMany({
-          where: {
-            status: { in: ["CONFIRMED", "IN_PROGRESS"] },
-            endTime: { lt: subHours(now, 24) },
-          },
-          select: { bookingNumber: true },
+          const notifications: AdminNotificationItem[] = [];
+
+          if (pendingPricing > 0) {
+            notifications.push({
+              id: "pending-pricing",
+              message: `${pendingPricing} driver pricing request(s) waiting for review`,
+              href: "/admin/pricing?tab=requests",
+              actionLabel: "Review",
+              tone: "warning",
+            });
+          }
+
+          const priceSet = new Set(
+            globalPrices.map((p) => `${p.vehicleType}:${p.serviceType}`)
+          );
+          const missingPriceCombos = new Set<string>();
+          for (const v of activeVehicles) {
+            for (const st of getVehicleServiceTypes(v)) {
+              if (!priceSet.has(`${v.vehicleType}:${st}`)) {
+                missingPriceCombos.add(
+                  `${v.vehicleType} (${formatServiceTypeLabel(st)})`
+                );
+              }
+            }
+          }
+          if (missingPriceCombos.size > 0) {
+            notifications.push({
+              id: "missing-pricing",
+              message: `Missing global prices for: ${Array.from(missingPriceCombos).join(", ")}`,
+              href: "/admin/pricing",
+              actionLabel: "Set prices",
+              tone: "danger",
+            });
+          }
+
+          if (overdueBookings.length > 0) {
+            notifications.push({
+              id: "overdue-bookings",
+              message: `${overdueBookings.length} booking(s) past end time + 24h: ${overdueBookings.map((b) => b.bookingNumber).join(", ")}`,
+              href: "/admin/bookings",
+              actionLabel: "Review",
+              tone: "warning",
+            });
+          }
+
+          return { pendingPricingCount: pendingPricing, notifications };
+        })
+      : Promise.resolve({
+          pendingPricingCount: 0,
+          notifications: [] as AdminNotificationItem[],
         }),
-        prisma.vehicle.findMany({
-          where: {
-            isListed: true,
-            driverProfile: { isRemoved: false, isProfileComplete: true },
-          },
-          select: { vehicleType: true, offeredService: true, serviceTypes: true },
-        }),
-        prisma.globalPricing.findMany(),
-      ]);
+    user &&
+    (user.role === "DRIVER" || user.role === "ADMIN") &&
+    user.driverProfile
+      ? Promise.all([
+          prisma.booking.count({
+            where: {
+              driverProfileId: user.driverProfile.id,
+              status: { in: ["CONFIRMED", "IN_PROGRESS"] },
+            },
+          }),
+          prisma.pricingRequest.count({
+            where: {
+              vehicle: { driverProfileId: user.driverProfile.id },
+              status: "PENDING",
+            },
+          }),
+        ]).then(([trips, pricing]) => ({ trips, pricing }))
+      : Promise.resolve({ trips: 0, pricing: 0 }),
+  ]);
 
-    pendingPricingCount = pendingPricing;
-
-    if (pendingPricing > 0) {
-      adminNotifications.push({
-        id: "pending-pricing",
-        message: `${pendingPricing} driver pricing request(s) waiting for review`,
-        href: "/admin/pricing?tab=requests",
-        actionLabel: "Review",
-        tone: "warning",
-      });
-    }
-
-    const priceSet = new Set(
-      globalPrices.map((p) => `${p.vehicleType}:${p.serviceType}`)
-    );
-    const missingPriceCombos = new Set<string>();
-    for (const v of activeVehicles) {
-      for (const st of getVehicleServiceTypes(v)) {
-        if (!priceSet.has(`${v.vehicleType}:${st}`)) {
-          missingPriceCombos.add(`${v.vehicleType} (${formatServiceTypeLabel(st)})`);
-        }
-      }
-    }
-    if (missingPriceCombos.size > 0) {
-      adminNotifications.push({
-        id: "missing-pricing",
-        message: `Missing global prices for: ${Array.from(missingPriceCombos).join(", ")}`,
-        href: "/admin/pricing",
-        actionLabel: "Set prices",
-        tone: "danger",
-      });
-    }
-
-    if (overdueBookings.length > 0) {
-      adminNotifications.push({
-        id: "overdue-bookings",
-        message: `${overdueBookings.length} booking(s) past end time + 24h: ${overdueBookings.map((b) => b.bookingNumber).join(", ")}`,
-        href: "/admin/bookings",
-        actionLabel: "Review",
-        tone: "warning",
-      });
-    }
-  }
-
-  let driverBadges = { trips: 0, pricing: 0 };
-  let profilePhotoUrl: string | null = user?.photoUrl ?? null;
-  if (user && (user.role === "DRIVER" || user.role === "ADMIN")) {
-    const driverProfile = await prisma.driverProfile.findUnique({
-      where: { userId: user.id },
-      select: { id: true, photoUrl: true },
-    });
-    if (driverProfile) {
-      profilePhotoUrl = driverProfile.photoUrl ?? profilePhotoUrl;
-      const [trips, pricing] = await Promise.all([
-        prisma.booking.count({
-          where: {
-            driverProfileId: driverProfile.id,
-            status: { in: ["CONFIRMED", "IN_PROGRESS"] },
-          },
-        }),
-        prisma.pricingRequest.count({
-          where: {
-            vehicle: { driverProfileId: driverProfile.id },
-            status: "PENDING",
-          },
-        }),
-      ]);
-      driverBadges = { trips, pricing };
-    }
-  }
+  const pendingPricingCount = adminSummary.pendingPricingCount;
+  const adminNotifications = adminSummary.notifications;
+  const profilePhotoUrl: string | null =
+    user?.driverProfile?.photoUrl ?? user?.photoUrl ?? null;
 
   const clerkEnabled = isClerkEnabled();
 
@@ -181,6 +192,18 @@ export default async function RootLayout({
           <Footer
             contactEmail={siteSettings.contactEmail}
             contactPhone={siteSettings.contactPhone}
+          />
+          <SupportChatWidget
+            user={
+              user
+                ? {
+                    name: user.name,
+                    email: user.email,
+                    phone: user.phone,
+                    role: user.role,
+                  }
+                : null
+            }
           />
         </ToastProvider>
       </body>

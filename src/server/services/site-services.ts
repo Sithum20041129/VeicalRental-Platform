@@ -3,6 +3,7 @@ import {
   ALL_SERVICE_TYPES,
   PLATFORM_SERVICES_LIST,
 } from "@/lib/services-catalog";
+import { getOrSetCache, invalidateCache } from "@/lib/ttl-cache";
 import type { DbClient } from "./settings";
 import {
   DEFAULT_SERVICE_VEHICLE_POLICY,
@@ -37,27 +38,36 @@ export const DEFAULT_SITE_SERVICES: SiteService[] = PLATFORM_SERVICES_LIST.map(
   })
 );
 
+const SERVICE_POLICY_CACHE_KEY = "app:service-policy";
+const SERVICE_POLICY_TTL_MS = 60_000;
+
 export async function getServiceVehiclePolicy(
   db: DbClient
 ): Promise<ServiceVehiclePolicy> {
-  try {
-    const row = await db.setting.findUnique({
-      where: { key: SERVICE_VEHICLE_POLICY_KEY },
-    });
-    if (row?.value && typeof row.value === "object") {
-      const obj = row.value as Record<string, unknown>;
-      const result = { ...DEFAULT_SERVICE_VEHICLE_POLICY };
-      for (const st of ALL_SERVICE_TYPES) {
-        if (typeof obj[st] === "boolean") {
-          result[st] = obj[st] as boolean;
+  return getOrSetCache(
+    SERVICE_POLICY_CACHE_KEY,
+    SERVICE_POLICY_TTL_MS,
+    async () => {
+      try {
+        const row = await db.setting.findUnique({
+          where: { key: SERVICE_VEHICLE_POLICY_KEY },
+        });
+        if (row?.value && typeof row.value === "object") {
+          const obj = row.value as Record<string, unknown>;
+          const result = { ...DEFAULT_SERVICE_VEHICLE_POLICY };
+          for (const st of ALL_SERVICE_TYPES) {
+            if (typeof obj[st] === "boolean") {
+              result[st] = obj[st] as boolean;
+            }
+          }
+          return result;
         }
+        return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
+      } catch {
+        return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
       }
-      return result;
     }
-    return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
-  } catch {
-    return { ...DEFAULT_SERVICE_VEHICLE_POLICY };
-  }
+  );
 }
 
 export async function saveServiceVehiclePolicy(
@@ -69,6 +79,7 @@ export async function saveServiceVehiclePolicy(
     update: { value: policy as never },
     create: { key: SERVICE_VEHICLE_POLICY_KEY, value: policy as never },
   });
+  invalidateCache(SERVICE_POLICY_CACHE_KEY);
   return policy;
 }
 

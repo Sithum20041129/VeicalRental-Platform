@@ -38,6 +38,7 @@ export interface CurrentUser {
   isDemoSession?: boolean;
   driverProfile: {
     id: string;
+    photoUrl: string | null;
     isProfileComplete: boolean;
     onboardingStep: number;
     isRemoved: boolean;
@@ -59,6 +60,7 @@ const USER_SELECT = {
   driverProfile: {
     select: {
       id: true,
+      photoUrl: true,
       isProfileComplete: true,
       onboardingStep: true,
       isRemoved: true,

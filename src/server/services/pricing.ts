@@ -1,6 +1,46 @@
 import Decimal from "decimal.js";
 import type { ServiceType, VehicleType } from "@prisma/client";
+import { getOrSetCache, invalidateCache } from "@/lib/ttl-cache";
 import type { DbClient } from "./settings";
+
+const GLOBAL_PRICING_CACHE_KEY = "app:global-pricing";
+const GLOBAL_PRICING_TTL_MS = 60_000;
+
+export interface CachedGlobalPricingRow {
+  vehicleType: VehicleType;
+  serviceType: ServiceType;
+  hourlyRate: string;
+  dailyRate: string;
+}
+
+export async function getCachedGlobalPricing(
+  db: DbClient
+): Promise<CachedGlobalPricingRow[]> {
+  return getOrSetCache(
+    GLOBAL_PRICING_CACHE_KEY,
+    GLOBAL_PRICING_TTL_MS,
+    async () => {
+      const rows = await db.globalPricing.findMany({
+        select: {
+          vehicleType: true,
+          serviceType: true,
+          hourlyRate: true,
+          dailyRate: true,
+        },
+      });
+      return rows.map((r) => ({
+        vehicleType: r.vehicleType,
+        serviceType: r.serviceType,
+        hourlyRate: r.hourlyRate.toString(),
+        dailyRate: r.dailyRate.toString(),
+      }));
+    }
+  );
+}
+
+export function invalidateGlobalPricingCache(): void {
+  invalidateCache(GLOBAL_PRICING_CACHE_KEY);
+}
 
 Decimal.set({ rounding: Decimal.ROUND_HALF_UP });
 

@@ -1,6 +1,10 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { getOrSetCache, invalidateCache } from "@/lib/ttl-cache";
 
 export type DbClient = PrismaClient | Prisma.TransactionClient;
+
+const SETTINGS_CACHE_KEY = "app:settings";
+const SETTINGS_TTL_MS = 60_000;
 
 export interface AppSettings {
   bufferHours: number;
@@ -53,69 +57,71 @@ function parseSettingValue<K extends keyof AppSettings>(
 }
 
 export async function getSettings(db: DbClient): Promise<AppSettings> {
-  const rows = await db.setting.findMany();
-  const map = new Map<string, unknown>();
-  for (const row of rows) {
-    map.set(row.key, row.value);
-  }
+  return getOrSetCache(SETTINGS_CACHE_KEY, SETTINGS_TTL_MS, async () => {
+    const rows = await db.setting.findMany();
+    const map = new Map<string, unknown>();
+    for (const row of rows) {
+      map.set(row.key, row.value);
+    }
 
-  return {
-    bufferHours: parseSettingValue(
-      "bufferHours",
-      map.get("bufferHours"),
-      DEFAULT_SETTINGS.bufferHours
-    ),
-    minLeadTimeHours: parseSettingValue(
-      "minLeadTimeHours",
-      map.get("minLeadTimeHours"),
-      DEFAULT_SETTINGS.minLeadTimeHours
-    ),
-    maxTripDays: parseSettingValue(
-      "maxTripDays",
-      map.get("maxTripDays"),
-      DEFAULT_SETTINGS.maxTripDays
-    ),
-    cancellationWindowHours: parseSettingValue(
-      "cancellationWindowHours",
-      map.get("cancellationWindowHours"),
-      DEFAULT_SETTINGS.cancellationWindowHours
-    ),
-    commissionRate: parseSettingValue(
-      "commissionRate",
-      map.get("commissionRate"),
-      DEFAULT_SETTINGS.commissionRate
-    ),
-    currency: parseSettingValue(
-      "currency",
-      map.get("currency"),
-      DEFAULT_SETTINGS.currency
-    ),
-    timezone: parseSettingValue(
-      "timezone",
-      map.get("timezone"),
-      DEFAULT_SETTINGS.timezone
-    ),
-    requireLicenseForSelfDrive: parseSettingValue(
-      "requireLicenseForSelfDrive",
-      map.get("requireLicenseForSelfDrive"),
-      DEFAULT_SETTINGS.requireLicenseForSelfDrive
-    ),
-    guardrailPercent: parseSettingValue(
-      "guardrailPercent",
-      map.get("guardrailPercent"),
-      DEFAULT_SETTINGS.guardrailPercent
-    ),
-    contactEmail: parseSettingValue(
-      "contactEmail",
-      map.get("contactEmail"),
-      DEFAULT_SETTINGS.contactEmail
-    ),
-    contactPhone: parseSettingValue(
-      "contactPhone",
-      map.get("contactPhone"),
-      DEFAULT_SETTINGS.contactPhone
-    ),
-  };
+    return {
+      bufferHours: parseSettingValue(
+        "bufferHours",
+        map.get("bufferHours"),
+        DEFAULT_SETTINGS.bufferHours
+      ),
+      minLeadTimeHours: parseSettingValue(
+        "minLeadTimeHours",
+        map.get("minLeadTimeHours"),
+        DEFAULT_SETTINGS.minLeadTimeHours
+      ),
+      maxTripDays: parseSettingValue(
+        "maxTripDays",
+        map.get("maxTripDays"),
+        DEFAULT_SETTINGS.maxTripDays
+      ),
+      cancellationWindowHours: parseSettingValue(
+        "cancellationWindowHours",
+        map.get("cancellationWindowHours"),
+        DEFAULT_SETTINGS.cancellationWindowHours
+      ),
+      commissionRate: parseSettingValue(
+        "commissionRate",
+        map.get("commissionRate"),
+        DEFAULT_SETTINGS.commissionRate
+      ),
+      currency: parseSettingValue(
+        "currency",
+        map.get("currency"),
+        DEFAULT_SETTINGS.currency
+      ),
+      timezone: parseSettingValue(
+        "timezone",
+        map.get("timezone"),
+        DEFAULT_SETTINGS.timezone
+      ),
+      requireLicenseForSelfDrive: parseSettingValue(
+        "requireLicenseForSelfDrive",
+        map.get("requireLicenseForSelfDrive"),
+        DEFAULT_SETTINGS.requireLicenseForSelfDrive
+      ),
+      guardrailPercent: parseSettingValue(
+        "guardrailPercent",
+        map.get("guardrailPercent"),
+        DEFAULT_SETTINGS.guardrailPercent
+      ),
+      contactEmail: parseSettingValue(
+        "contactEmail",
+        map.get("contactEmail"),
+        DEFAULT_SETTINGS.contactEmail
+      ),
+      contactPhone: parseSettingValue(
+        "contactPhone",
+        map.get("contactPhone"),
+        DEFAULT_SETTINGS.contactPhone
+      ),
+    };
+  });
 }
 
 export async function updateSettings(
@@ -131,5 +137,6 @@ export async function updateSettings(
       create: { key, value: value as Prisma.InputJsonValue },
     });
   }
+  invalidateCache(SETTINGS_CACHE_KEY);
   return getSettings(db);
 }

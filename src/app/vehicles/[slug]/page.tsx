@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -7,8 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
 import { getCurrentUser } from "@/server/auth/requireRole";
 import { getSettings } from "@/server/services/settings";
-import { resolveEffectivePrice } from "@/server/services/pricing";
-import { searchVehicles } from "@/server/services/catalog";
+import { getCachedGlobalPricing } from "@/server/services/pricing";
+import { getCachedActiveCities, searchVehicles } from "@/server/services/catalog";
 import {
   ALL_SERVICE_TYPES,
   getVehicleServiceTypes,
@@ -19,18 +20,30 @@ import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
+const getVehicleBySlug = cache(async (slug: string) => {
+  return prisma.vehicle.findUnique({
+    where: { slug },
+    include: {
+      pricing: {
+        select: { serviceType: true, hourlyRate: true, dailyRate: true },
+      },
+      driverProfile: {
+        include: {
+          homeCity: true,
+          serviceCities: { include: { city: true } },
+        },
+      },
+    },
+  });
+});
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const vehicle = await prisma.vehicle.findUnique({
-    where: { slug },
-    include: {
-      driverProfile: { include: { homeCity: true } },
-    },
-  });
+  const vehicle = await getVehicleBySlug(slug);
 
   if (
     !vehicle ||
@@ -76,17 +89,7 @@ export default async function VehicleDetailPage({
   const { slug } = await params;
   const sp = await searchParams;
 
-  const vehicle = await prisma.vehicle.findUnique({
-    where: { slug },
-    include: {
-      driverProfile: {
-        include: {
-          homeCity: true,
-          serviceCities: { include: { city: true } },
-        },
-      },
-    },
-  });
+  const vehicle = await getVehicleBySlug(slug);
 
   if (!vehicle) {
     notFound();
@@ -136,33 +139,44 @@ export default async function VehicleDetailPage({
 
   const serviceTypes = getVehicleServiceTypes(vehicle);
 
-  const [cities, settings, currentUser, ...resolvedRates] = await Promise.all([
-    prisma.city.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true, region: true },
-    }),
+  const [cities, settings, currentUser, globalRates] = await Promise.all([
+    getCachedActiveCities(prisma),
     getSettings(prisma),
     getCurrentUser(),
-    ...ALL_SERVICE_TYPES.map((st) =>
-      serviceTypes.includes(st)
-        ? resolveEffectivePrice(prisma, vehicle.id, vehicle.vehicleType, st)
-        : Promise.resolve(null)
-    ),
+    getCachedGlobalPricing(prisma),
   ]);
+
+  const driverRateMap = new Map(
+    vehicle.pricing.map((p) => [
+      p.serviceType,
+      {
+        hourly: Number(Number(p.hourlyRate.toString()).toFixed(2)),
+        daily: Number(Number(p.dailyRate.toString()).toFixed(2)),
+      },
+    ])
+  );
+  const globalRateMap = new Map(
+    globalRates
+      .filter((g) => g.vehicleType === vehicle.vehicleType)
+      .map((g) => [
+        g.serviceType,
+        {
+          hourly: Number(Number(g.hourlyRate).toFixed(2)),
+          daily: Number(Number(g.dailyRate).toFixed(2)),
+        },
+      ])
+  );
 
   const serviceRates = {} as Record<
     ServiceType,
     { hourly: number; daily: number } | null
   >;
-  ALL_SERVICE_TYPES.forEach((st, idx) => {
-    const resolved = resolvedRates[idx];
-    serviceRates[st] = resolved
-      ? {
-          hourly: Number(resolved.hourlyRate.toFixed(2)),
-          daily: Number(resolved.dailyRate.toFixed(2)),
-        }
-      : null;
+  ALL_SERVICE_TYPES.forEach((st) => {
+    if (!serviceTypes.includes(st)) {
+      serviceRates[st] = null;
+      return;
+    }
+    serviceRates[st] = driverRateMap.get(st) ?? globalRateMap.get(st) ?? null;
   });
 
   const operatingCities = vehicle.driverProfile.serviceCities

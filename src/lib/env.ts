@@ -16,6 +16,12 @@ const envSchema = z.object({
   USE_NEON_ADAPTER: z.string().optional(),
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().optional(),
   CLERK_SECRET_KEY: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_API_VERSION: z.string().default("v21.0"),
+  ADMIN_WHATSAPP_NUMBER: z.string().optional(),
+  WHATSAPP_DRIVER_BOOKING_TEMPLATE: z.string().optional(),
+  WHATSAPP_ADMIN_CHAT_TEMPLATE: z.string().optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -36,5 +42,12 @@ export const env = envSchema.parse({
   NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:
     process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
   CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+  WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+  WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+  WHATSAPP_API_VERSION: process.env.WHATSAPP_API_VERSION ?? "v21.0",
+  ADMIN_WHATSAPP_NUMBER: process.env.ADMIN_WHATSAPP_NUMBER,
+  WHATSAPP_DRIVER_BOOKING_TEMPLATE:
+    process.env.WHATSAPP_DRIVER_BOOKING_TEMPLATE,
+  WHATSAPP_ADMIN_CHAT_TEMPLATE: process.env.WHATSAPP_ADMIN_CHAT_TEMPLATE,
   NODE_ENV: process.env.NODE_ENV ?? "development",
 });

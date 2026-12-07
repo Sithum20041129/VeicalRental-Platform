@@ -5,12 +5,11 @@ import Link from "next/link";
 import {
   ArrowRight,
   Calendar,
+  Clock,
   DollarSign,
   Mail,
-  MapPin,
   Phone,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { BookingStatusBadge } from "@/components/ui/status-badge";
 import {
@@ -19,173 +18,250 @@ import {
 } from "@/components/driver/driver-trip-modal";
 import { formatServiceTypeLabel } from "@/lib/services-catalog";
 
-export function DriverOverviewTrips({
+export function DriverActiveTripHero({
   nextTrip,
-  upcomingAndActive,
   isNextActive,
-  pendingRequests,
 }: {
   nextTrip: DriverTripModalData | null;
-  upcomingAndActive: DriverTripModalData[];
   isNextActive: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+
+  if (!nextTrip) {
+    return (
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-border bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)] sm:flex-row sm:items-center">
+        <div>
+          <p className="text-xs font-medium text-ink-muted">Dispatch queue</p>
+          <p className="mt-1 text-base font-semibold text-ink">
+            No active or upcoming trips right now
+          </p>
+          <p className="mt-0.5 text-xs text-ink-secondary">
+            Keep your vehicles listed and your operating cities up to date to receive bookings.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link href="/driver/vehicle">Review fleet</Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const stageIdx = isNextActive ? 1 : 0;
+  const stages = ["Confirmed", "On trip", "Completed"];
+
+  return (
+    <>
+      <div className="overflow-hidden rounded-2xl border border-border bg-white shadow-[0_2px_8px_rgba(17,24,39,0.05)]">
+        {/* Dark Charcoal Route Command Strip */}
+        <div className="bg-charcoal px-5 py-4 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isNextActive ? "bg-emerald-400" : "bg-brand"
+                }`}
+              />
+              <span className="text-xs font-medium text-slate-300">
+                {isNextActive ? "Trip in progress" : "Next scheduled trip"} ·{" "}
+                <span className="font-mono text-slate-400">
+                  {nextTrip.bookingNumber}
+                </span>
+              </span>
+            </div>
+            <BookingStatusBadge status={nextTrip.status} />
+          </div>
+
+          {/* Route Line + Payout */}
+          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2.5 text-lg font-semibold tracking-tight text-white sm:text-xl">
+              <span>{nextTrip.startCityName}</span>
+              <span className="flex items-center gap-1 text-brand" aria-hidden="true">
+                <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                <span className="h-px w-6 bg-brand/60" />
+                <ArrowRight className="h-4 w-4" strokeWidth={2} />
+              </span>
+              <span>{nextTrip.endCityName}</span>
+            </div>
+
+            <div className="sm:text-right">
+              <p className="text-[11px] text-slate-400">Your net payout</p>
+              <p className="font-mono text-lg font-semibold tabular-nums text-brand">
+                {nextTrip.payoutFormatted ?? nextTrip.totalFormatted}
+              </p>
+            </div>
+          </div>
+
+          {/* 3-Step Progress Stepper */}
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {stages.map((label, idx) => {
+              const reached = idx <= stageIdx;
+              return (
+                <div key={label} className="space-y-1.5">
+                  <div
+                    className={`h-1 rounded-full ${
+                      reached ? "bg-brand" : "bg-white/15"
+                    }`}
+                  />
+                  <p
+                    className={`text-[11px] font-medium ${
+                      reached ? "text-white" : "text-slate-400"
+                    }`}
+                  >
+                    {label}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Customer & Quick Actions */}
+        <div className="p-5">
+          <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-3">
+            <div>
+              <p className="text-xs text-ink-muted">Customer</p>
+              <p className="mt-0.5 font-semibold text-ink">
+                {nextTrip.customerName}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-ink-muted">Service</p>
+              <p className="mt-0.5 font-semibold text-ink">
+                {formatServiceTypeLabel(nextTrip.serviceType)}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs text-ink-muted">Pickup time</p>
+              <p className="mt-0.5 inline-flex items-center gap-1.5 font-medium text-ink">
+                <Clock className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.6} />
+                <span>{nextTrip.startFormatted}</span>
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <Button
+              type="button"
+              variant="cta"
+              size="sm"
+              onClick={() => setOpen(true)}
+            >
+              <span>Manage trip</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={2} />
+            </Button>
+            {nextTrip.customerPhone && (
+              <Button asChild variant="outline" size="sm">
+                <a href={`tel:${nextTrip.customerPhone}`}>
+                  <Phone className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
+                  <span>Call {nextTrip.customerPhone}</span>
+                </a>
+              </Button>
+            )}
+            <Button asChild variant="outline" size="sm">
+              <a href={`mailto:${nextTrip.customerEmail}`}>
+                <Mail className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
+                <span>Email customer</span>
+              </a>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <DriverTripModal
+        trip={open ? nextTrip : null}
+        onClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
+export function DriverOverviewTrips({
+  upcomingAndActive,
+  pendingRequests,
+}: {
+  upcomingAndActive: DriverTripModalData[];
   pendingRequests: number;
 }) {
   const [selectedTripId, setSelectedTripId] = React.useState<string | null>(null);
 
   const selectedTrip = React.useMemo(() => {
     if (!selectedTripId) return null;
-    if (nextTrip?.id === selectedTripId) return nextTrip;
     return upcomingAndActive.find((t) => t.id === selectedTripId) ?? null;
-  }, [selectedTripId, nextTrip, upcomingAndActive]);
+  }, [selectedTripId, upcomingAndActive]);
 
   return (
     <>
-      {nextTrip && (
-        <Card className="overflow-hidden border-brand/40">
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-charcoal px-5 py-3.5 text-white">
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-brand">
-                {isNextActive ? "Active Trip In Progress" : "Next Scheduled Trip"}
+      <div className="flex h-full flex-col justify-between rounded-2xl border border-border bg-white p-5 shadow-[0_1px_3px_rgba(17,24,39,0.04)]">
+        <div>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-ink">
+                Upcoming schedule
               </p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-base font-bold sm:text-lg">
-                <MapPin className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} aria-hidden="true" />
-                <span className="truncate">
-                  {nextTrip.startCityName} → {nextTrip.endCityName}
-                </span>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Tap a booking to start, complete, or contact the rider
               </p>
             </div>
-            <BookingStatusBadge status={nextTrip.status} />
+            <Link
+              href="/driver/trips"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              All trips
+            </Link>
           </div>
 
-          <CardContent className="space-y-4 p-5">
-            <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-4">
-              <div>
-                <p className="text-xs text-ink-muted">Customer</p>
-                <p className="font-semibold text-ink">{nextTrip.customerName}</p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-muted">Service</p>
-                <p className="font-semibold text-ink">
-                  {formatServiceTypeLabel(nextTrip.serviceType)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-muted">Pickup</p>
-                <p className="font-semibold text-ink">{nextTrip.startFormatted}</p>
-              </div>
-              <div>
-                <p className="text-xs text-ink-muted">Your payout</p>
-                <p className="font-mono text-base font-bold tabular-nums text-primary">
-                  {nextTrip.payoutFormatted ?? nextTrip.totalFormatted}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 border-t border-border pt-4">
-              {nextTrip.customerPhone && (
-                <Button asChild variant="outline" size="sm">
-                  <a href={`tel:${nextTrip.customerPhone}`}>
-                    <Phone className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
-                    Call {nextTrip.customerPhone}
-                  </a>
-                </Button>
-              )}
-              <Button asChild variant="outline" size="sm">
-                <a href={`mailto:${nextTrip.customerEmail}`}>
-                  <Mail className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
-                  Email customer
-                </a>
-              </Button>
-              <Button
-                type="button"
-                variant="cta"
-                size="sm"
-                onClick={() => setSelectedTripId(nextTrip.id)}
-              >
-                <span>Manage trip</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={2} />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {pendingRequests > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning-border bg-warning-bg p-4">
-          <div className="flex items-center gap-2.5 text-sm font-medium text-ink">
-            <DollarSign className="h-4 w-4 shrink-0 text-warning" strokeWidth={1.75} />
-            <span>
-              You have{" "}
-              <span className="font-mono font-bold tabular-nums">
-                {pendingRequests}
-              </span>{" "}
-              pending pricing request(s) awaiting admin review.
-            </span>
-          </div>
-          <Link
-            href="/driver/pricing"
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            View status →
-          </Link>
-        </div>
-      )}
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-base font-bold text-ink">
-            Upcoming &amp; active trips
-          </CardTitle>
-          <Link
-            href="/driver/trips"
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            View all trips →
-          </Link>
-        </CardHeader>
-        <CardContent>
           {upcomingAndActive.length === 0 ? (
-            <div className="flex items-center gap-3 py-4 text-sm text-ink-secondary">
-              <Calendar className="h-4 w-4 text-ink-muted" strokeWidth={1.75} />
+            <div className="mt-6 flex items-center gap-3 rounded-xl border border-dashed border-border bg-surface px-4 py-6 text-xs text-ink-secondary">
+              <Calendar className="h-4 w-4 text-ink-muted" strokeWidth={1.6} />
               <span>No upcoming trips scheduled yet.</span>
             </div>
           ) : (
-            <div className="divide-y divide-border">
+            <div className="mt-4 divide-y divide-border">
               {upcomingAndActive.map((b) => (
                 <button
                   key={b.id}
                   type="button"
                   onClick={() => setSelectedTripId(b.id)}
-                  className="flex w-full flex-col gap-2 rounded-xl px-2 py-3.5 text-left transition-colors hover:bg-raised/60 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-raised/60"
                 >
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs text-ink-muted">
-                        {b.bookingNumber}
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-sm font-medium text-ink">
+                        {b.startCityName} → {b.endCityName}
                       </span>
-                      <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-semibold text-primary">
-                        {formatServiceTypeLabel(b.serviceType)}
-                      </span>
+                      <BookingStatusBadge status={b.status} />
                     </div>
-                    <p className="mt-1 text-sm font-bold text-ink">
-                      {b.startCityName} → {b.endCityName} · {b.customerName}
-                    </p>
-                    <p className="text-xs text-ink-secondary">
-                      {b.startFormatted}
+                    <p className="mt-0.5 truncate text-xs text-ink-muted">
+                      {b.startFormatted} · {b.customerName}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-3 sm:justify-end">
-                    <BookingStatusBadge status={b.status} />
-                    <span className="font-mono text-sm font-bold tabular-nums text-ink">
-                      {b.totalFormatted}
-                    </span>
-                  </div>
+                  <span className="shrink-0 font-mono text-xs font-semibold tabular-nums text-ink">
+                    {b.payoutFormatted ?? b.totalFormatted}
+                  </span>
                 </button>
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+
+        {pendingRequests > 0 && (
+          <Link
+            href="/driver/pricing"
+            className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-warning-border bg-warning-bg px-3.5 py-2.5 text-xs font-medium text-ink transition-colors hover:border-brand"
+          >
+            <span className="flex items-center gap-2">
+              <DollarSign className="h-3.5 w-3.5 text-warning" strokeWidth={1.75} />
+              <span>
+                <strong className="font-mono tabular-nums">
+                  {pendingRequests}
+                </strong>{" "}
+                custom rate request{pendingRequests === 1 ? "" : "s"} pending review
+              </span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5 text-ink-muted" strokeWidth={1.75} />
+          </Link>
+        )}
+      </div>
 
       <DriverTripModal
         trip={selectedTrip}

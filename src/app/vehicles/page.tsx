@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Car, X } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { catalogFilterSchema } from "@/validation/trip";
-import { searchVehicles } from "@/server/services/catalog";
+import { getCachedActiveCities, searchVehicles } from "@/server/services/catalog";
 import { getSettings } from "@/server/services/settings";
 import { parseBusinessDateTime } from "@/lib/time";
 import { VEHICLE_TYPE_LABELS } from "@/lib/utils";
@@ -52,11 +52,7 @@ export default async function VehiclesCatalogPage({
     : { sort: "recommended" as const, page: 1 };
 
   const [cities, settings] = await Promise.all([
-    prisma.city.findMany({
-      where: { isActive: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, slug: true, region: true },
-    }),
+    getCachedActiveCities(prisma),
     getSettings(prisma),
   ]);
 

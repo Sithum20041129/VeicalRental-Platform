@@ -19,7 +19,8 @@ import {
 import type { VehicleType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import { searchVehicles } from "@/server/services/catalog";
+import { getCachedActiveCities, searchVehicles } from "@/server/services/catalog";
+import { getCachedGlobalPricing } from "@/server/services/pricing";
 import { getSettings } from "@/server/services/settings";
 import { formatCurrency } from "@/lib/money";
 import { HeroSearchBar } from "@/components/home/hero-search-bar";
@@ -151,17 +152,9 @@ export default async function HomePage() {
   try {
     const [catalog, activeCities, settings, globalRates] = await Promise.all([
       searchVehicles(prisma, { sort: "recommended", page: 1, pageSize: 6 }),
-      prisma.city.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, slug: true },
-      }),
+      getCachedActiveCities(prisma),
       getSettings(prisma),
-      prisma.globalPricing.findMany({
-        where: {
-          serviceType: { in: ["WITH_DRIVER", "WITHOUT_DRIVER"] },
-        },
-      }),
+      getCachedGlobalPricing(prisma),
     ]);
     featured = catalog.items;
     cities = activeCities;
@@ -169,6 +162,9 @@ export default async function HomePage() {
     cancellationWindowHours = settings.cancellationWindowHours;
 
     for (const r of globalRates) {
+      if (r.serviceType !== "WITH_DRIVER" && r.serviceType !== "WITHOUT_DRIVER") {
+        continue;
+      }
       const val = Number(r.dailyRate);
       const prev = lowestRateByType.get(r.vehicleType);
       if (prev === undefined || val < prev) {
@@ -204,6 +200,8 @@ export default async function HomePage() {
           <img
             src="/images/redesign/hero-road.jpg"
             alt="Modern executive sedan driving along a scenic coastal highway in Sri Lanka"
+            fetchPriority="high"
+            decoding="async"
             className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
           />
           {/* Left-side soft readability veil keeping the car on the right vivid */}
@@ -305,6 +303,8 @@ export default async function HomePage() {
                     <img
                       src={cat.image}
                       alt={cat.title}
+                      loading="lazy"
+                      decoding="async"
                       className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
                     />
                   </div>
@@ -348,6 +348,8 @@ export default async function HomePage() {
             <img
               src="/images/redesign/promo-dark.jpg"
               alt="Private airport transfer car at golden twilight"
+              loading="lazy"
+              decoding="async"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
             />
             <div
@@ -382,6 +384,8 @@ export default async function HomePage() {
             <img
               src="/images/redesign/promo-light.jpg"
               alt="Happy traveller enjoying a self-drive rental car in Sri Lanka"
+              loading="lazy"
+              decoding="async"
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
             />
             <div
@@ -514,6 +518,8 @@ export default async function HomePage() {
                       <img
                         src={item.avatar}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         className="h-11 w-11 rounded-full object-cover ring-2 ring-brand/40"
                       />
                       <div>

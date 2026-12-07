@@ -27,6 +27,9 @@ import {
 } from "@/server/services/booking";
 import { updateSettings } from "@/server/services/settings";
 import { saveServiceVehiclePolicy } from "@/server/services/site-services";
+import { invalidateGlobalPricingCache } from "@/server/services/pricing";
+import { invalidateCitiesCache } from "@/server/services/catalog";
+import { invalidateCache } from "@/lib/ttl-cache";
 import { recordAuditLog } from "@/server/services/audit";
 import { sendTransactionalEmail, renderEmailHtml } from "@/server/services/email";
 
@@ -221,6 +224,7 @@ export async function adminCancelBookingAction(raw: unknown): Promise<Result> {
       ]);
     }
 
+    invalidateCache("app:admin-notifications");
     revalidatePath("/admin/bookings");
     revalidatePath(`/admin/bookings/${updated.id}`);
     revalidatePath("/driver/trips");
@@ -278,6 +282,8 @@ export async function saveGlobalPricingAction(raw: unknown): Promise<Result> {
       });
     });
 
+    invalidateGlobalPricingCache();
+    invalidateCache("app:admin-notifications");
     revalidatePath("/admin/pricing");
     revalidatePath("/vehicles");
     revalidateTag("vehicles");
@@ -490,6 +496,7 @@ export async function reviewPricingRequestAction(raw: unknown): Promise<Result> 
       }),
     });
 
+    invalidateCache("app:admin-notifications");
     revalidatePath("/admin/pricing");
     revalidatePath("/driver/pricing");
     revalidatePath("/vehicles");
@@ -578,6 +585,7 @@ export async function upsertCityAction(
       meta: parsed.data,
     });
 
+    invalidateCitiesCache();
     revalidatePath("/admin/cities");
     return { ok: true, data: undefined };
   } catch (err) {

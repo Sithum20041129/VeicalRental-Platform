@@ -28,6 +28,7 @@ import {
   BookingRuleError,
 } from "@/server/services/booking";
 import { sendTransactionalEmail, renderEmailHtml } from "@/server/services/email";
+import { sendDriverBookingWhatsApp } from "@/server/services/whatsapp";
 
 export interface SerializedPriceQuote {
   totalHours: number;
@@ -239,7 +240,7 @@ export async function createBookingAction(raw: unknown): Promise<
       const vehicleName = `${fullBooking.vehicle.year} ${fullBooking.vehicle.make} ${fullBooking.vehicle.model}`;
       const confirmUrl = `${env.NEXT_PUBLIC_SITE_URL}/booking/confirmed/${fullBooking.bookingNumber}`;
 
-      await Promise.all([
+      await Promise.allSettled([
         sendTransactionalEmail(prisma, {
           to: fullBooking.customer.email,
           subject: `Booking Confirmed: ${fullBooking.bookingNumber}`,
@@ -295,6 +296,22 @@ export async function createBookingAction(raw: unknown): Promise<
             ctaLabel: "View in Admin",
             ctaUrl: `${env.NEXT_PUBLIC_SITE_URL}/admin/bookings/${fullBooking.id}`,
           }),
+        }),
+        sendDriverBookingWhatsApp({
+          driverPhone: fullBooking.driver.user.phone,
+          driverName:
+            fullBooking.driver.displayName ?? fullBooking.driver.user.name,
+          bookingNumber: fullBooking.bookingNumber,
+          serviceType: fullBooking.serviceType,
+          vehicleName,
+          licensePlate: fullBooking.vehicle.licensePlate,
+          routeText,
+          whenText,
+          customerName: fullBooking.customer.name,
+          customerPhone: fullBooking.customer.phone,
+          customerNote: fullBooking.customerNote,
+          priceText,
+          tripUrl: `${env.NEXT_PUBLIC_SITE_URL}/driver/trips/${fullBooking.id}`,
         }),
       ]);
     }
@@ -368,7 +385,7 @@ export async function cancelMyBookingAction(
     const settings = await getSettings(prisma);
 
     if (full) {
-      await Promise.all([
+      await Promise.allSettled([
         sendTransactionalEmail(prisma, {
           to: full.customer.email,
           subject: `Booking Cancelled: ${full.bookingNumber}`,

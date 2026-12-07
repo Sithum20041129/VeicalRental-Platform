@@ -1,7 +1,11 @@
 import { addHours } from "date-fns";
 import type { Prisma, ServiceType, VehicleType } from "@prisma/client";
 import { getSettings, type DbClient } from "./settings";
-import { estimateRoadDistanceKm, resolveAndCalculatePrice } from "./pricing";
+import {
+  calculateServicePrice,
+  estimateRoadDistanceKm,
+  getCachedGlobalPricing,
+} from "./pricing";
 
 export interface RecommendedVehicle {
   id: string;
@@ -78,7 +82,7 @@ export async function getRecommendations(
         }
       : { serviceTypes: { has: params.serviceType } };
 
-  const [candidates, startCity, endCity] = await Promise.all([
+  const [candidates, startCity, endCity, globalRates] = await Promise.all([
     db.vehicle.findMany({
       where: {
         id: { not: params.excludeVehicleId },
@@ -109,10 +113,27 @@ export async function getRecommendations(
           },
         },
       },
-      include: {
+      select: {
+        id: true,
+        slug: true,
+        make: true,
+        model: true,
+        year: true,
+        vehicleType: true,
+        seats: true,
+        transmission: true,
+        hasAC: true,
+        kmPerLiter: true,
+        photos: true,
+        pricing: {
+          where: { serviceType: params.serviceType },
+          select: { hourlyRate: true, dailyRate: true },
+        },
         driverProfile: {
-          include: {
-            homeCity: true,
+          select: {
+            displayName: true,
+            yearsExperience: true,
+            homeCity: { select: { name: true } },
           },
         },
       },
@@ -126,21 +147,39 @@ export async function getRecommendations(
       where: { id: params.endCityId },
       select: { lat: true, lng: true },
     }),
+    getCachedGlobalPricing(db),
   ]);
+
+  const globalRateMap = new Map<
+    string,
+    { hourlyRate: string; dailyRate: string }
+  >();
+  for (const g of globalRates) {
+    globalRateMap.set(`${g.vehicleType}:${g.serviceType}`, {
+      hourlyRate: g.hourlyRate,
+      dailyRate: g.dailyRate,
+    });
+  }
 
   const distanceKm = estimateRoadDistanceKm(startCity, endCity);
   const priced: RecommendedVehicle[] = [];
   for (const v of candidates) {
-    const quote = await resolveAndCalculatePrice(db, {
-      vehicleId: v.id,
-      vehicleType: v.vehicleType,
-      serviceType: params.serviceType,
+    const driverOverride = v.pricing[0];
+    const resolved = driverOverride
+      ? {
+          hourlyRate: driverOverride.hourlyRate.toString(),
+          dailyRate: driverOverride.dailyRate.toString(),
+        }
+      : globalRateMap.get(`${v.vehicleType}:${params.serviceType}`);
+    if (!resolved) continue;
+
+    const quote = calculateServicePrice(params.serviceType, {
       startTime: params.startTime,
       endTime: params.endTime,
-      currency: settings.currency,
+      hourlyRate: resolved.hourlyRate,
+      dailyRate: resolved.dailyRate,
       distanceKm,
     });
-    if (!quote) continue;
 
     priced.push({
       id: v.id,

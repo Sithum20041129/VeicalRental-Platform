@@ -1,8 +1,35 @@
 import { addHours } from "date-fns";
 import type { Prisma, ServiceType, VehicleType } from "@prisma/client";
 import { getVehicleServiceTypes } from "@/lib/services-catalog";
+import { getOrSetCache, invalidateCache } from "@/lib/ttl-cache";
 import { getSettings, type DbClient } from "./settings";
-import { resolveEffectivePrice } from "./pricing";
+import { getCachedGlobalPricing } from "./pricing";
+
+const ACTIVE_CITIES_CACHE_KEY = "app:active-cities";
+const ACTIVE_CITIES_TTL_MS = 120_000;
+
+export interface ActiveCityOption {
+  id: string;
+  name: string;
+  slug: string;
+  region: string | null;
+}
+
+export async function getCachedActiveCities(
+  db: DbClient
+): Promise<ActiveCityOption[]> {
+  return getOrSetCache(ACTIVE_CITIES_CACHE_KEY, ACTIVE_CITIES_TTL_MS, () =>
+    db.city.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, slug: true, region: true },
+    })
+  );
+}
+
+export function invalidateCitiesCache(): void {
+  invalidateCache(ACTIVE_CITIES_CACHE_KEY);
+}
 
 export interface CatalogFilters {
   q?: string;
@@ -141,51 +168,79 @@ export async function searchVehicles(
       : {}),
   };
 
-  const vehicles = await db.vehicle.findMany({
-    where,
-    include: {
-      driverProfile: {
-        include: {
-          homeCity: true,
-          serviceCities: { include: { city: true } },
+  const [vehicles, globalRates] = await Promise.all([
+    db.vehicle.findMany({
+      where,
+      select: {
+        id: true,
+        slug: true,
+        make: true,
+        model: true,
+        year: true,
+        vehicleType: true,
+        seats: true,
+        transmission: true,
+        hasAC: true,
+        kmPerLiter: true,
+        offeredService: true,
+        serviceTypes: true,
+        photos: true,
+        createdAt: true,
+        pricing: {
+          select: {
+            serviceType: true,
+            dailyRate: true,
+          },
+        },
+        driverProfile: {
+          select: {
+            displayName: true,
+            yearsExperience: true,
+            homeCity: { select: { name: true, slug: true } },
+            serviceCities: {
+              select: { city: { select: { name: true } } },
+            },
+          },
         },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    }),
+    getCachedGlobalPricing(db),
+  ]);
+
+  // Build O(1) lookup map for global daily rates so we do ZERO N+1 DB queries
+  const globalRateMap = new Map<string, number>();
+  for (const g of globalRates) {
+    globalRateMap.set(
+      `${g.vehicleType}:${g.serviceType}`,
+      Number(Number(g.dailyRate).toFixed(2))
+    );
+  }
 
   const enriched: CatalogVehicleItem[] = [];
 
   for (const v of vehicles) {
     const enabledServices = getVehicleServiceTypes(v);
-    const [withDriverRate, selfDriveRate, airportRate, weddingRate] =
-      await Promise.all([
-        enabledServices.includes("WITH_DRIVER")
-          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITH_DRIVER")
-          : Promise.resolve(null),
-        enabledServices.includes("WITHOUT_DRIVER")
-          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WITHOUT_DRIVER")
-          : Promise.resolve(null),
-        enabledServices.includes("AIRPORT_TRANSFER")
-          ? resolveEffectivePrice(db, v.id, v.vehicleType, "AIRPORT_TRANSFER")
-          : Promise.resolve(null),
-        enabledServices.includes("WEDDING_EVENT")
-          ? resolveEffectivePrice(db, v.id, v.vehicleType, "WEDDING_EVENT")
-          : Promise.resolve(null),
-      ]);
+    const driverRateMap = new Map<ServiceType, number>();
+    for (const p of v.pricing) {
+      driverRateMap.set(
+        p.serviceType,
+        Number(Number(p.dailyRate.toString()).toFixed(2))
+      );
+    }
 
-    const withDriverDailyRate = withDriverRate
-      ? Number(withDriverRate.dailyRate.toFixed(2))
-      : null;
-    const selfDriveDailyRate = selfDriveRate
-      ? Number(selfDriveRate.dailyRate.toFixed(2))
-      : null;
-    const airportTransferBaseRate = airportRate
-      ? Number(airportRate.dailyRate.toFixed(2))
-      : null;
-    const weddingEventPackageRate = weddingRate
-      ? Number(weddingRate.dailyRate.toFixed(2))
-      : null;
+    const resolveDaily = (st: ServiceType): number | null => {
+      if (!enabledServices.includes(st)) return null;
+      const override = driverRateMap.get(st);
+      if (override !== undefined) return override;
+      const global = globalRateMap.get(`${v.vehicleType}:${st}`);
+      return global !== undefined ? global : null;
+    };
+
+    const withDriverDailyRate = resolveDaily("WITH_DRIVER");
+    const selfDriveDailyRate = resolveDaily("WITHOUT_DRIVER");
+    const airportTransferBaseRate = resolveDaily("AIRPORT_TRANSFER");
+    const weddingEventPackageRate = resolveDaily("WEDDING_EVENT");
 
     const availableRates = [
       withDriverDailyRate,
